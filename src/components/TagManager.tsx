@@ -54,7 +54,6 @@ export default function TagManager({ user }: TagManagerProps) {
   useEffect(() => {
     const q = query(
       collection(db, 'tags'),
-      where('ownerId', '==', user.uid),
       orderBy('createdAt', 'desc')
     );
 

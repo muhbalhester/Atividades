@@ -143,7 +143,6 @@ function MainContent() {
     setLoading(true);
     const projectsQuery = query(
       collection(db, 'projects'),
-      where('ownerId', '==', user.uid),
       orderBy('createdAt', 'desc')
     );
 
@@ -158,7 +157,6 @@ function MainContent() {
 
     const tasksQuery = query(
       collection(db, 'tasks'),
-      where('ownerId', '==', user.uid),
       orderBy('startDate', 'asc')
     );
 

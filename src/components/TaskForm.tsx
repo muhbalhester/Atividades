@@ -49,7 +49,6 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
     if (!userId) return;
     const q = query(
       collection(db, 'tags'),
-      where('ownerId', '==', userId),
       orderBy('createdAt', 'desc')
     );
     const unsubscribe = onSnapshot(q, (snapshot) => {

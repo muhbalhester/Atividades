@@ -68,8 +68,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, user
   useEffect(() => {
     if (!userId) return;
     const q = query(
-      collection(db, 'tags'),
-      where('ownerId', '==', userId)
+      collection(db, 'tags')
     );
     const unsubscribe = onSnapshot(q, (snapshot) => {
       setAvailableTags(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Tag)));

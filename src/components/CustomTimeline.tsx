@@ -44,8 +44,7 @@ export default function CustomTimeline({ tasks, onTaskClick, showCompleted, onTo
   useEffect(() => {
     if (!userId) return;
     const q = query(
-      collection(db, 'tags'),
-      where('ownerId', '==', userId)
+      collection(db, 'tags')
     );
     const unsubscribe = onSnapshot(q, (snapshot) => {
       setAvailableTags(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Tag)));
