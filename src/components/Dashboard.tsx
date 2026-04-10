@@ -34,6 +34,7 @@ import dayjs from 'dayjs';
 import { Project, Task, Tag, ProjectComment } from '../types';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { getContrastColor } from '../utils';
 
 interface DashboardProps {
   projects: Project[];
@@ -319,11 +320,15 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, user
                                             size="xs" 
                                             variant="filled" 
                                             color={tag?.color || 'blue'}
+                                            radius={0}
                                             leftSection={
                                               tag?.type === 'user' ? <IconUser size={10} /> : 
                                               tag?.type === 'process' ? <IconSettings size={10} /> : 
                                               null
                                             }
+                                            styles={{
+                                              label: { color: getContrastColor(tag?.color || '#228be6') }
+                                            }}
                                           >
                                             {tagName}
                                           </Badge>
@@ -379,7 +384,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, user
               <Group gap="xs">
                 <IconAlertCircle size={18} color="var(--mantine-color-red-6)" />
                 <Text fw={700} size="sm">Tarefas Atrasadas</Text>
-                <Badge color="red" size="xs" variant="filled">{overdueTasks.length}</Badge>
+                <Badge color="red" size="xs" variant="filled" radius={0} styles={{ label: { color: '#ffffff' } }}>{overdueTasks.length}</Badge>
               </Group>
             </Box>
             <ScrollArea style={{ flex: 1 }} p="xs">

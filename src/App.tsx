@@ -41,6 +41,7 @@ import {
   IconLayoutDashboard,
   IconAlertCircle
 } from '@tabler/icons-react';
+import { getContrastColor } from './utils';
 import { 
   auth, 
   db, 
@@ -65,7 +66,7 @@ import {
   Timestamp, 
   orderBy 
 } from 'firebase/firestore';
-import { Project, Task, GanttTask, ProjectComment } from './types';
+import { Project, Task, Tag, GanttTask, ProjectComment } from './types';
 import CustomTimeline from './components/CustomTimeline';
 import Comments from './components/Comments';
 import ProjectForm from './components/ProjectForm';
@@ -102,6 +103,7 @@ function MainContent() {
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
   const [allComments, setAllComments] = useState<ProjectComment[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [projectSearch, setProjectSearch] = useState('');
@@ -165,6 +167,15 @@ function MainContent() {
       setTasks(tks);
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'tasks'));
 
+    const tagsQuery = query(
+      collection(db, 'tags'),
+      orderBy('createdAt', 'desc')
+    );
+
+    const unsubscribeTags = onSnapshot(tagsQuery, (snapshot) => {
+      setTags(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Tag)));
+    }, (err) => handleFirestoreError(err, OperationType.LIST, 'tags'));
+
     const commentsQuery = query(
       collection(db, 'comments'),
       orderBy('createdAt', 'desc')
@@ -178,6 +189,7 @@ function MainContent() {
     return () => {
       unsubscribeProjects();
       unsubscribeTasks();
+      unsubscribeTags();
       unsubscribeComments();
     };
   }, [user]);
@@ -401,7 +413,19 @@ function MainContent() {
               <NavLink
                 key={proj.id}
                 label={proj.name}
-                description={proj.description}
+                description={
+                  <Badge 
+                    size="xs" 
+                    variant="filled" 
+                    color={proj.priority === 'alta' ? 'red' : proj.priority === 'média' ? 'yellow' : 'blue'}
+                    radius={0}
+                    styles={{
+                      label: { color: getContrastColor(proj.priority === 'alta' ? '#fa5252' : proj.priority === 'média' ? '#fab005' : '#228be6') }
+                    }}
+                  >
+                    {proj.priority}
+                  </Badge>
+                }
                 active={selectedProjectId === proj.id}
                 onClick={() => setSelectedProjectId(proj.id)}
                 leftSection={<IconFolder size={16} />}
@@ -562,9 +586,24 @@ function MainContent() {
                                     >
                                       <IconTarget size={14} />
                                     </ActionIcon>
-                                    {task.tags.slice(0, 1).map(tag => (
-                                      <Badge key={tag} size="sm" variant="outline" radius={0} style={{ height: '18px' }}>{tag}</Badge>
-                                    ))}
+                                    {task.tags.slice(0, 1).map(tagName => {
+                                      const tag = tags.find(t => t.name === tagName);
+                                      return (
+                                        <Badge 
+                                          key={tagName} 
+                                          size="sm" 
+                                          variant="filled" 
+                                          color={tag?.color || 'blue'} 
+                                          radius={0} 
+                                          style={{ height: '18px' }}
+                                          styles={{
+                                            label: { color: getContrastColor(tag?.color || '#228be6') }
+                                          }}
+                                        >
+                                          {tagName}
+                                        </Badge>
+                                      );
+                                    })}
                                   </Group>
                                   <Text size="sm" c="dimmed">
                                     {dayjs(task.startDate.toDate()).format('D MMM')} - {dayjs(task.endDate.toDate()).format('D MMM')}

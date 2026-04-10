@@ -7,10 +7,11 @@
       "properties": {
         "name": { "type": "string", "description": "The name of the project" },
         "description": { "type": "string", "description": "The description of the project" },
+        "priority": { "type": "string", "enum": ["baixa", "média", "alta"], "description": "The priority of the project" },
         "ownerId": { "type": "string", "description": "The UID of the user who owns this project" },
         "createdAt": { "type": "string", "format": "date-time", "description": "When the project was created" }
       },
-      "required": ["name", "ownerId", "createdAt"]
+      "required": ["name", "priority", "ownerId", "createdAt"]
     },
     "Task": {
       "title": "Task",

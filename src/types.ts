@@ -11,10 +11,13 @@ export interface Tag {
   createdAt: Timestamp;
 }
 
+export type Priority = 'baixa' | 'média' | 'alta';
+
 export interface Project {
   id: string;
   name: string;
   description: string;
+  priority: Priority;
   ownerId: string;
   createdAt: Timestamp;
 }

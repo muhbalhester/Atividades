@@ -24,6 +24,7 @@ import dayjs from 'dayjs';
 import { Task, Tag } from '../types';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { getContrastColor } from '../utils';
 
 interface CustomTimelineProps {
   tasks: Task[];
@@ -302,11 +303,15 @@ export default function CustomTimeline({ tasks, onTaskClick, showCompleted, onTo
                                       size="xs" 
                                       variant="filled" 
                                       color={tag?.color || 'blue'}
+                                      radius={0}
                                       leftSection={
                                         tag?.type === 'user' ? <IconUser size={10} /> : 
                                         tag?.type === 'process' ? <IconSettings size={10} /> : 
                                         null
                                       }
+                                      styles={{
+                                        label: { color: getContrastColor(tag?.color || '#228be6') }
+                                      }}
                                     >
                                       {tagName}
                                     </Badge>

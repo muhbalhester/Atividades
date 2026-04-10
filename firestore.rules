@@ -9,7 +9,8 @@ service cloud.firestore {
     // Document ID: {projectId}
     // Fields:
     //   - name: string (required, 1-100 chars)
-    //   - description: string (optional, 0-500 chars)
+    //   - description: string (optional, 0-1000 chars)
+    //   - priority: string (required, baixa|média|alta)
     //   - ownerId: string (required, auth.uid)
     //   - createdAt: timestamp (required)
     //
@@ -57,7 +58,8 @@ service cloud.firestore {
 
     function isValidProject(data) {
       return data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
-             (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+             data.priority in ['baixa', 'média', 'alta'] &&
              data.ownerId is string &&
              data.createdAt is timestamp;
     }
