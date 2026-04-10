@@ -1,0 +1,78 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "A project containing multiple tasks",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the project" },
+        "description": { "type": "string", "description": "The description of the project" },
+        "ownerId": { "type": "string", "description": "The UID of the user who owns this project" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the project was created" }
+      },
+      "required": ["name", "ownerId", "createdAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "A task within a project",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "description": "The ID of the project this task belongs to" },
+        "title": { "type": "string", "description": "The title of the task" },
+        "description": { "type": "string", "description": "The description of the task" },
+        "startDate": { "type": "string", "format": "date-time", "description": "The start date of the task" },
+        "endDate": { "type": "string", "format": "date-time", "description": "The end date of the task" },
+        "progress": { "type": "number", "description": "Progress percentage (0-100)" },
+        "tags": { "type": "array", "items": { "type": "string" }, "description": "Tags for the task" },
+        "parentTaskId": { "type": "string", "description": "The ID of the parent task if this is a subtask" },
+        "ownerId": { "type": "string", "description": "The UID of the user who owns this task" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the task was created" }
+      },
+      "required": ["projectId", "title", "startDate", "endDate", "ownerId", "createdAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "A comment on a project",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "description": "The ID of the project this comment belongs to" },
+        "text": { "type": "string", "description": "The content of the comment" },
+        "userId": { "type": "string", "description": "The UID of the user who posted the comment" },
+        "userName": { "type": "string", "description": "The name of the user who posted the comment" },
+        "userPhoto": { "type": "string", "description": "The photo URL of the user who posted the comment" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the comment was posted" }
+      },
+      "required": ["projectId", "text", "userId", "userName", "createdAt"]
+    },
+    "Tag": {
+      "title": "Tag",
+      "description": "A tag used to categorize tasks",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the tag" },
+        "color": { "type": "string", "description": "The hex color of the tag" },
+        "ownerId": { "type": "string", "description": "The UID of the user who owns this tag" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the tag was created" }
+      },
+      "required": ["name", "color", "ownerId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": "Project",
+      "description": "Collection of projects"
+    },
+    "/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Collection of tasks"
+    },
+    "/comments/{commentId}": {
+      "schema": "Comment",
+      "description": "Collection of comments"
+    },
+    "/tags/{tagId}": {
+      "schema": "Tag",
+      "description": "Collection of tags"
+    }
+  }
+}

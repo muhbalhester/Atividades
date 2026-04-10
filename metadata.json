@@ -1,0 +1,5 @@
+{
+  "name": "Atividades",
+  "description": "Um aplicativo intuitivo para gerenciar tarefas de equipe com visualização em gráfico de Gantt, separação por projetos e subtarefas.",
+  "requestFramePermissions": []
+}
