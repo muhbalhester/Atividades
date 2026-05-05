@@ -145,7 +145,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
         <Group justify="space-between">
           <Group>
             <IconLayoutDashboard size={24} color="var(--mantine-color-blue-6)" />
-            <Title order={3}>Dashboard Consolidado</Title>
+            <Title order={3}>Dashboard</Title>
           </Group>
           <SegmentedControl 
             value={viewMode}
