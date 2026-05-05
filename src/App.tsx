@@ -39,7 +39,8 @@ import {
   IconChevronUp,
   IconTarget,
   IconLayoutDashboard,
-  IconAlertCircle
+  IconAlertCircle,
+  IconCalendar
 } from '@tabler/icons-react';
 import { getContrastColor } from './utils';
 import { 
@@ -73,6 +74,7 @@ import ProjectForm from './components/ProjectForm';
 import TaskForm from './components/TaskForm';
 import TagManager from './components/TagManager';
 import Dashboard from './components/Dashboard';
+import DailyView from './components/DailyView';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
 
@@ -107,7 +109,7 @@ function MainContent() {
   const [allComments, setAllComments] = useState<ProjectComment[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [projectSearch, setProjectSearch] = useState('');
-  const [activeView, setActiveView] = useState<'projects' | 'tags' | 'dashboard'>('projects');
+  const [activeView, setActiveView] = useState<'projects' | 'tags' | 'dashboard' | 'daily'>('projects');
   const [showCompleted, setShowCompleted] = useState(true);
   const [timelineTargetDate, setTimelineTargetDate] = useState<Date | null>(null);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
@@ -389,6 +391,13 @@ function MainContent() {
               onClick={() => setActiveView('tags')}
               radius={0}
             />
+            <NavLink
+              label="Visão Diária"
+              leftSection={<IconCalendar size={18} />}
+              active={activeView === 'daily'}
+              onClick={() => setActiveView('daily')}
+              radius={0}
+            />
           </Stack>
           <Divider my="sm" />
         </AppShell.Section>
@@ -476,6 +485,15 @@ function MainContent() {
         ) : activeView === 'tags' ? (
           <Box style={{ flex: 1, overflow: 'auto' }}>
             <TagManager user={user} />
+          </Box>
+        ) : activeView === 'daily' ? (
+          <Box style={{ flex: 1, overflow: 'auto' }} p="md">
+            <DailyView 
+              tasks={tasks} 
+              projects={projects} 
+              comments={allComments}
+              tags={tags}
+            />
           </Box>
         ) : selectedProjectId ? (
           <Stack gap="md" style={{ flex: 1, overflow: 'hidden' }} p="md">
