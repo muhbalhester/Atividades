@@ -13,7 +13,8 @@ import {
   Title,
   ScrollArea,
   Badge,
-  Stack
+  Stack,
+  Anchor
 } from '@mantine/core';
 import { 
   IconChevronLeft, 
@@ -41,12 +42,13 @@ interface DashboardProps {
   tasks: Task[];
   comments: ProjectComment[];
   onTaskClick?: (task: Task) => void;
+  onProjectClick?: (projectId: string) => void;
   userId: string;
 }
 
 const BASE_ROW_HEIGHT = 60;
 
-export default function Dashboard({ projects, tasks, comments, onTaskClick, userId }: DashboardProps) {
+export default function Dashboard({ projects, tasks, comments, onTaskClick, onProjectClick, userId }: DashboardProps) {
   const { colorScheme } = useMantineColorScheme();
   const [viewMode, setViewMode] = useState<'process' | 'tag'>('process');
   const [centerDate, setCenterDate] = useState(dayjs().startOf('day'));
@@ -261,9 +263,23 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, user
                       alignItems: 'center',
                       backgroundColor: colorScheme === 'dark' ? 'var(--mantine-color-dark-6)' : 'white'
                     }}>
-                      <Group gap="xs" wrap="nowrap">
-                        {viewMode === 'process' ? <IconFolder size={16} color="gray" /> : <IconTags size={16} color="gray" />}
-                        <Text size="sm" fw={600} truncate title={row.name}>{row.name}</Text>
+                      <Group gap="xs" wrap="nowrap" align="flex-start">
+                        <Box mt={3}>
+                          {viewMode === 'process' ? <IconFolder size={16} color="gray" /> : <IconTags size={16} color="gray" />}
+                        </Box>
+                        {viewMode === 'process' ? (
+                          <Anchor 
+                            size="sm" 
+                            fw={600} 
+                            onClick={() => onProjectClick?.(row.id)}
+                            underline="hover"
+                            style={{ cursor: 'pointer', lineHeight: 1.2 }}
+                          >
+                            {row.name}
+                          </Anchor>
+                        ) : (
+                          <Text size="sm" fw={600} style={{ lineHeight: 1.2 }}>{row.name}</Text>
+                        )}
                       </Group>
                     </Box>
 

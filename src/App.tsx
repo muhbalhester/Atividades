@@ -479,6 +479,7 @@ function MainContent() {
               tasks={tasks} 
               comments={allComments}
               onTaskClick={(task) => { setEditingTask(task); setTaskModalOpened(true); }}
+              onProjectClick={(projectId) => { setSelectedProjectId(projectId); setActiveView('projects'); }}
               userId={user.uid}
             />
           </Box>
