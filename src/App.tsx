@@ -20,7 +20,8 @@ import {
   Menu,
   TextInput,
   createTheme,
-  Switch
+  Switch,
+  Textarea
 } from '@mantine/core';
 import { 
   IconSun, 
@@ -40,7 +41,9 @@ import {
   IconTarget,
   IconLayoutDashboard,
   IconAlertCircle,
-  IconCalendar
+  IconCalendar,
+  IconCheck,
+  IconX
 } from '@tabler/icons-react';
 import { getContrastColor } from './utils';
 import { 
@@ -113,6 +116,8 @@ function MainContent() {
   const [showCompleted, setShowCompleted] = useState(true);
   const [timelineTargetDate, setTimelineTargetDate] = useState<Date | null>(null);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const [isEditingDescription, setIsEditingDescription] = useState(false);
+  const [tempDescription, setTempDescription] = useState('');
   const [expandedSection, setExpandedSection] = useState<'tasks' | 'comments'>('tasks');
   const [loading, setLoading] = useState(true);
 
@@ -126,6 +131,12 @@ function MainContent() {
   const [taskModalOpened, setTaskModalOpened] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+
+  // Reset description edit state when project or view changes
+  useEffect(() => {
+    setIsEditingDescription(false);
+    setTempDescription('');
+  }, [selectedProjectId, activeView]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (u) => {
@@ -234,13 +245,14 @@ function MainContent() {
     }
   };
 
-  const handleUpdateProject = async (data: Partial<Project>) => {
-    if (!editingProject) return;
+  const handleUpdateProject = async (data: Partial<Project>, id?: string) => {
+    const projectId = id || editingProject?.id || selectedProjectId;
+    if (!projectId) return;
     try {
-      await updateDoc(doc(db, 'projects', editingProject.id), data);
+      await updateDoc(doc(db, 'projects', projectId), data);
       setEditingProject(null);
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `projects/${editingProject.id}`);
+      handleFirestoreError(err, OperationType.UPDATE, `projects/${projectId}`);
     }
   };
 
@@ -522,18 +534,81 @@ function MainContent() {
                     }}
                     onClick={() => setDescriptionExpanded(!descriptionExpanded)}
                   >
-                    <Group justify="space-between">
-                      <Title order={5}>Descrição do Projeto</Title>
-                      <ActionIcon variant="subtle" size="sm">
-                        {descriptionExpanded ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
-                      </ActionIcon>
+                    <Group justify="space-between" wrap="nowrap" gap={4}>
+                      <Title order={5} onClick={() => setDescriptionExpanded(!descriptionExpanded)} style={{ flex: 1 }}>Descrição do Projeto</Title>
+                      <Group gap={0}>
+                        {descriptionExpanded && !isEditingDescription && (
+                          <ActionIcon 
+                            variant="subtle" 
+                            size="sm" 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const proj = projects.find(p => p.id === selectedProjectId);
+                              setTempDescription(proj?.description || '');
+                              setIsEditingDescription(true);
+                            }}
+                          >
+                            <IconEdit size={16} />
+                          </ActionIcon>
+                        )}
+                        <ActionIcon variant="subtle" size="sm" onClick={() => setDescriptionExpanded(!descriptionExpanded)}>
+                          {descriptionExpanded ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
+                        </ActionIcon>
+                      </Group>
                     </Group>
                   </Box>
                   {descriptionExpanded && (
                     <Box p="md">
-                      <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-                        {projects.find(p => p.id === selectedProjectId)?.description || 'Sem descrição definida.'}
-                      </Text>
+                      {isEditingDescription ? (
+                        <Box style={{ position: 'relative' }}>
+                          <Textarea
+                            placeholder="Digite a descrição do projeto"
+                            value={tempDescription}
+                            onChange={(e) => setTempDescription(e.currentTarget.value)}
+                            autosize
+                            minRows={4}
+                            radius={0}
+                            styles={{
+                              input: { paddingBottom: '40px' }
+                            }}
+                          />
+                          <Group 
+                            gap="xs" 
+                            style={{ 
+                              position: 'absolute', 
+                              bottom: 8, 
+                              right: 8, 
+                              zIndex: 10 
+                            }}
+                          >
+                            <ActionIcon 
+                              variant="filled" 
+                              color="red" 
+                              size="sm" 
+                              radius={0}
+                              onClick={() => setIsEditingDescription(false)}
+                            >
+                              <IconX size={16} />
+                            </ActionIcon>
+                            <ActionIcon 
+                              variant="filled" 
+                              color="green" 
+                              size="sm" 
+                              radius={0}
+                              onClick={() => {
+                                handleUpdateProject({ description: tempDescription }, selectedProjectId!);
+                                setIsEditingDescription(false);
+                              }}
+                            >
+                              <IconCheck size={16} />
+                            </ActionIcon>
+                          </Group>
+                        </Box>
+                      ) : (
+                        <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                          {projects.find(p => p.id === selectedProjectId)?.description || 'Sem descrição definida.'}
+                        </Text>
+                      )}
                     </Box>
                   )}
                 </Paper>

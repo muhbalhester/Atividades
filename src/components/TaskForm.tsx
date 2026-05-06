@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Drawer, TextInput, Textarea, Button, Group, Select, MultiSelect, Stack, Paper, Text } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
+import dayjs from 'dayjs';
+import 'dayjs/locale/pt-br';
 import { Project, Task, Tag } from '../types';
+
+dayjs.locale('pt-br');
 import { Timestamp, collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 
@@ -35,8 +39,7 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
         if (!ts) return new Date();
         if (ts instanceof Date) return ts;
         if (typeof ts.toDate === 'function') return ts.toDate();
-        if (ts.seconds) return new Date(ts.seconds * 1000);
-        return new Date(ts);
+        return dayjs(ts).toDate();
       };
 
       setStartDate(getInitialDate(initialTask?.startDate));
@@ -60,9 +63,9 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
   const handleSubmit = () => {
     if (!projectId || !title || !startDate || !endDate) return;
     
-    // Ensure we have Date objects before calling fromDate
-    const start = startDate instanceof Date ? startDate : (startDate as any).toDate?.() || new Date(startDate);
-    const end = endDate instanceof Date ? endDate : (endDate as any).toDate?.() || new Date(endDate);
+    // Ensure we have Date objects and normalize times for inclusion using dayjs for robustness
+    const start = dayjs(startDate).startOf('day').toDate();
+    const end = dayjs(endDate).endOf('day').toDate();
 
     if (start > end) {
       setError("A data de início não pode ser posterior à data de término.");
@@ -71,6 +74,7 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
 
     setError(null);
     onSubmit({
+      id: initialTask?.id,
       projectId,
       title,
       description,

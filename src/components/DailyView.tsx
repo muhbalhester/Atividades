@@ -26,9 +26,11 @@ import {
 } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import isBetween from 'dayjs/plugin/isBetween';
+import 'dayjs/locale/pt-br';
 import { Task, Project, ProjectComment, Tag } from '../types';
 import { getContrastColor } from '../utils';
 
+dayjs.locale('pt-br');
 dayjs.extend(isBetween);
 
 interface DailyViewProps {
