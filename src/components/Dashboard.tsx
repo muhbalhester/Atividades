@@ -197,72 +197,87 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
       <Group align="stretch" style={{ flex: 1, overflow: 'hidden' }} wrap="nowrap" gap="md">
         {/* Timeline Grid (3/4) */}
         <Box style={{ flex: 3, display: 'flex', flexDirection: 'column', overflow: 'hidden' }} component={Paper} withBorder radius={0}>
-          {/* Grid Header */}
-          <Box style={{ display: 'flex', borderBottom: '1px solid var(--mantine-color-default-border)', zIndex: 10 }}>
-            <Box style={{ width: 180, flexShrink: 0, borderRight: '1px solid var(--mantine-color-default-border)', backgroundColor: colorScheme === 'dark' ? 'var(--mantine-color-dark-7)' : 'var(--mantine-color-gray-0)', padding: '8px 12px' }}>
-              <Text size="xs" fw={700} tt="uppercase" c="dimmed">
-                {viewMode === 'process' ? 'Processo / Projeto' : 'Etiqueta'}
-              </Text>
-            </Box>
-            <Box style={{ flex: 1, display: 'flex' }}>
-              {days.map((day, idx) => {
-                const isToday = day.isSame(dayjs(), 'day');
-                return (
-                  <Box key={idx} style={{ 
-                    flex: 1, 
-                    padding: '8px 2px', 
-                    textAlign: 'center',
-                    borderRight: idx < columnCount - 1 ? '1px solid var(--mantine-color-default-border)' : 'none',
-                    backgroundColor: isToday ? (colorScheme === 'dark' ? 'rgba(34, 139, 230, 0.15)' : 'rgba(34, 139, 230, 0.05)') : 'transparent',
-                    minWidth: 0,
-                    overflow: 'hidden'
-                  }}>
-                    <Text size="xs" fw={700} c={isToday ? 'blue' : undefined} truncate>
-                      {day.format('ddd').toUpperCase()}
-                    </Text>
-                    <Text size="xs" c="dimmed" truncate>
-                      {day.format('DD/MM')}
-                    </Text>
-                  </Box>
-                );
-              })}
-            </Box>
-          </Box>
-
-          {/* Grid Body */}
+          {/* Scrollable Area containing both Header and Body to ensure alignment */}
           <ScrollArea style={{ flex: 1 }}>
-            <Box style={{ position: 'relative' }}>
-              {/* Vertical Grid Lines */}
-              <Box style={{ position: 'absolute', top: 0, left: 180, right: 0, bottom: 0, display: 'flex', pointerEvents: 'none' }}>
-                {days.map((_, idx) => (
-                  <Box key={idx} style={{ 
-                    flex: 1, 
-                    borderRight: idx < columnCount - 1 ? '1px solid var(--mantine-color-default-border)' : 'none',
-                    opacity: 0.3
-                  }} />
-                ))}
+            <Box style={{ position: 'relative', width: '100%' }}>
+              {/* Grid Header - Sticky at top */}
+              <Box style={{ 
+                display: 'flex', 
+                borderBottom: '1px solid var(--mantine-color-default-border)', 
+                zIndex: 20, 
+                position: 'sticky', 
+                top: 0,
+                backgroundColor: colorScheme === 'dark' ? 'var(--mantine-color-dark-7)' : 'white'
+              }}>
+                <Box style={{ width: 180, flexShrink: 0, borderRight: '1px solid var(--mantine-color-default-border)', backgroundColor: colorScheme === 'dark' ? 'var(--mantine-color-dark-8)' : 'var(--mantine-color-gray-0)', padding: '8px 12px' }}>
+                  <Text size="xs" fw={700} tt="uppercase" c="dimmed">
+                    {viewMode === 'process' ? 'Processo / Projeto' : 'Etiqueta'}
+                  </Text>
+                </Box>
+                <Box style={{ flex: 1, display: 'grid', gridTemplateColumns: `repeat(${columnCount}, 1fr)` }}>
+                  {days.map((day, idx) => {
+                    const isToday = day.isSame(dayjs(), 'day');
+                    return (
+                      <Box key={idx} style={{ 
+                        padding: '8px 2px', 
+                        textAlign: 'center',
+                        borderRight: idx < columnCount - 1 ? '1px solid var(--mantine-color-default-border)' : 'none',
+                        backgroundColor: isToday ? (colorScheme === 'dark' ? 'rgba(34, 139, 230, 0.15)' : 'rgba(34, 139, 230, 0.05)') : 'transparent',
+                        minWidth: 0,
+                        overflow: 'hidden'
+                      }}>
+                        <Text size="xs" fw={700} c={isToday ? 'blue' : undefined} truncate>
+                          {day.format('ddd').toUpperCase()}
+                        </Text>
+                        <Text size="xs" c="dimmed" truncate>
+                          {day.format('DD/MM')}
+                        </Text>
+                      </Box>
+                    );
+                  })}
+                </Box>
               </Box>
 
-              {/* Rows */}
-              {rows.map((row) => {
-                // Each lane is half the BASE_ROW_HEIGHT (30px)
-                // Total row height is numLanes * (BASE_ROW_HEIGHT / 2)
-                // Minimum height is BASE_ROW_HEIGHT
-                const laneHeight = BASE_ROW_HEIGHT / 2;
-                const rowHeight = Math.max(BASE_ROW_HEIGHT, row.numLanes * laneHeight);
-                
-                return (
-                  <Box key={row.id} style={{ display: 'flex', borderBottom: '1px solid var(--mantine-color-default-border)', minHeight: rowHeight }}>
-                    {/* Row Label */}
-                    <Box style={{ 
-                      width: 180, 
-                      flexShrink: 0, 
-                      borderRight: '1px solid var(--mantine-color-default-border)', 
-                      padding: '8px 12px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      backgroundColor: colorScheme === 'dark' ? 'var(--mantine-color-dark-6)' : 'white'
-                    }}>
+              {/* Grid Body */}
+              <Box style={{ position: 'relative' }}>
+                {/* Vertical Grid Lines */}
+                <Box style={{ 
+                  position: 'absolute', 
+                  top: 0, 
+                  left: 180, 
+                  right: 0, 
+                  bottom: 0, 
+                  display: 'grid', 
+                  gridTemplateColumns: `repeat(${columnCount}, 1fr)`,
+                  pointerEvents: 'none',
+                  zIndex: 1
+                }}>
+                  {days.map((_, idx) => (
+                    <Box key={idx} style={{ 
+                      borderRight: idx < columnCount - 1 ? '1px solid var(--mantine-color-default-border)' : 'none',
+                      opacity: 0.3
+                    }} />
+                  ))}
+                </Box>
+
+                {/* Rows */}
+                {rows.map((row) => {
+                  const laneHeight = BASE_ROW_HEIGHT / 2;
+                  const rowHeight = Math.max(BASE_ROW_HEIGHT, row.numLanes * laneHeight);
+                  
+                  return (
+                    <Box key={row.id} style={{ display: 'flex', borderBottom: '1px solid var(--mantine-color-default-border)', minHeight: rowHeight, position: 'relative', zIndex: 2 }}>
+                      {/* Row Label */}
+                      <Box style={{ 
+                        width: 180, 
+                        flexShrink: 0, 
+                        borderRight: '1px solid var(--mantine-color-default-border)', 
+                        padding: '8px 12px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        backgroundColor: colorScheme === 'dark' ? 'var(--mantine-color-dark-6)' : 'white',
+                        zIndex: 3
+                      }}>
                       <Group gap="xs" wrap="nowrap" align="flex-start">
                         <Box mt={3}>
                           {viewMode === 'process' ? <IconFolder size={16} color="gray" /> : <IconTags size={16} color="gray" />}
@@ -389,8 +404,9 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
                 );
               })}
             </Box>
-          </ScrollArea>
-        </Box>
+          </Box>
+        </ScrollArea>
+      </Box>
 
         {/* Sidebar (1/4) */}
         <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '16px', overflow: 'hidden' }}>

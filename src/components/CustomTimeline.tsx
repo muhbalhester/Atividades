@@ -218,65 +218,79 @@ export default function CustomTimeline({ tasks, onTaskClick, showCompleted, onTo
       <Box ref={containerRef} style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
         <Box style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
           
-          {/* Grid Header */}
-          <Box style={{ 
-            display: 'flex', 
-            borderBottom: '1px solid var(--mantine-color-default-border)',
-            backgroundColor: colorScheme === 'dark' ? 'var(--mantine-color-dark-7)' : 'var(--mantine-color-gray-0)',
-            zIndex: 10
-          }}>
-            {days.map((day, idx) => {
-              const isToday = day.isSame(dayjs(), 'day');
-              return (
-                <Box key={idx} style={{ 
-                  flex: 1, 
-                  padding: '8px 2px', 
-                  textAlign: 'center',
-                  borderRight: idx < columnCount - 1 ? '1px solid var(--mantine-color-default-border)' : 'none',
-                  backgroundColor: isToday ? (colorScheme === 'dark' ? 'rgba(34, 139, 230, 0.15)' : 'rgba(34, 139, 230, 0.05)') : 'transparent',
-                  minWidth: 0,
-                  overflow: 'hidden'
-                }}>
-                  <Text size="xs" fw={700} c={isToday ? 'blue' : undefined} truncate>
-                    {day.format('ddd').toUpperCase()}
-                  </Text>
-                  <Text size="xs" c="dimmed" truncate>
-                    {day.format('DD/MM')}
-                  </Text>
-                </Box>
-              );
-            })}
-          </Box>
-
-          {/* Grid Body */}
+          {/* Main Content Scrollable Area */}
           <Box style={{ flex: 1, position: 'relative', overflowY: 'auto', overflowX: 'hidden' }}>
-            {/* Vertical Grid Lines */}
-            <Box style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', pointerEvents: 'none' }}>
-              {days.map((_, idx) => (
-                <Box key={idx} style={{ 
-                  flex: 1, 
-                  borderRight: idx < columnCount - 1 ? '1px solid var(--mantine-color-default-border)' : 'none',
-                  opacity: 0.5
-                }} />
-              ))}
+            {/* Grid Header - Sticky */}
+            <Box style={{ 
+              display: 'flex', 
+              borderBottom: '1px solid var(--mantine-color-default-border)',
+              backgroundColor: colorScheme === 'dark' ? 'var(--mantine-color-dark-7)' : 'var(--mantine-color-gray-0)',
+              zIndex: 20,
+              position: 'sticky',
+              top: 0
+            }}>
+              <Box style={{ flex: 1, display: 'grid', gridTemplateColumns: `repeat(${columnCount}, 1fr)` }}>
+                {days.map((day, idx) => {
+                  const isToday = day.isSame(dayjs(), 'day');
+                  return (
+                    <Box key={idx} style={{ 
+                      padding: '8px 2px', 
+                      textAlign: 'center',
+                      borderRight: idx < columnCount - 1 ? '1px solid var(--mantine-color-default-border)' : 'none',
+                      backgroundColor: isToday ? (colorScheme === 'dark' ? 'rgba(34, 139, 230, 0.15)' : 'rgba(34, 139, 230, 0.05)') : 'transparent',
+                      minWidth: 0,
+                      overflow: 'hidden'
+                    }}>
+                      <Text size="xs" fw={700} c={isToday ? 'blue' : undefined} truncate>
+                        {day.format('ddd').toUpperCase()}
+                      </Text>
+                      <Text size="xs" c="dimmed" truncate>
+                        {day.format('DD/MM')}
+                      </Text>
+                    </Box>
+                  );
+                })}
+              </Box>
             </Box>
 
-            {/* Rows */}
-            <Box style={{ minHeight: '100%' }}>
-              {Array.from({ length: displayRows }).map((_, rowIdx) => {
-                const position = taskPositions[rowIdx];
-                return (
-                  <Box 
-                    key={rowIdx} 
-                    style={{ 
-                      height: ROW_HEIGHT, 
-                      position: 'relative',
-                      borderBottom: '1px solid var(--mantine-color-default-border)',
-                      backgroundColor: rowIdx % 2 === 0 
-                        ? 'transparent' 
-                        : (colorScheme === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)')
-                    }}
-                  >
+            {/* Grid Body */}
+            <Box style={{ position: 'relative' }}>
+              {/* Vertical Grid Lines */}
+              <Box style={{ 
+                position: 'absolute', 
+                top: 0, 
+                left: 0, 
+                right: 0, 
+                bottom: 0, 
+                display: 'grid', 
+                gridTemplateColumns: `repeat(${columnCount}, 1fr)`,
+                pointerEvents: 'none',
+                zIndex: 1
+              }}>
+                {days.map((_, idx) => (
+                  <Box key={idx} style={{ 
+                    borderRight: idx < columnCount - 1 ? '1px solid var(--mantine-color-default-border)' : 'none',
+                    opacity: 0.5
+                  }} />
+                ))}
+              </Box>
+
+              {/* Rows */}
+              <Box style={{ minHeight: '100%', position: 'relative', zIndex: 10 }}>
+                {Array.from({ length: displayRows }).map((_, rowIdx) => {
+                  const position = taskPositions[rowIdx];
+                  return (
+                    <Box 
+                      key={rowIdx} 
+                      style={{ 
+                        height: ROW_HEIGHT, 
+                        position: 'relative',
+                        borderBottom: '1px solid var(--mantine-color-default-border)',
+                        backgroundColor: rowIdx % 2 === 0 
+                          ? 'transparent' 
+                          : (colorScheme === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)')
+                      }}
+                    >
                     {position && (
                       <Tooltip 
                         multiline 
@@ -379,6 +393,7 @@ export default function CustomTimeline({ tasks, onTaskClick, showCompleted, onTo
           </Box>
         </Box>
       </Box>
+    </Box>
 
       <style dangerouslySetInnerHTML={{ __html: `
         .task-block:hover {
