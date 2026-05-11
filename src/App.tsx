@@ -112,7 +112,7 @@ function MainContent() {
   const [allComments, setAllComments] = useState<ProjectComment[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [projectSearch, setProjectSearch] = useState('');
-  const [activeView, setActiveView] = useState<'projects' | 'tags' | 'dashboard' | 'daily'>('projects');
+  const [activeView, setActiveView] = useState<'projects' | 'tags' | 'dashboard' | 'daily'>('dashboard');
   const [showCompleted, setShowCompleted] = useState(true);
   const [timelineTargetDate, setTimelineTargetDate] = useState<Date | null>(null);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
