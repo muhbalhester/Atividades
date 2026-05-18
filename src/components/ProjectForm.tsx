@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Modal, TextInput, Textarea, Button, Group, Select } from '@mantine/core';
-import { Project, Priority } from '../types';
+import { Modal, TextInput, Textarea, Button, Group, Select, MultiSelect, Text, Loader, Badge } from '@mantine/core';
+import { Project, Priority, Demand } from '../types';
+import { db, handleFirestoreError, OperationType } from '../firebase';
+import { collection, query, getDocs, limit, where, orderBy, startAt, endAt } from 'firebase/firestore';
 
 interface ProjectFormProps {
   opened: boolean;
@@ -13,20 +15,76 @@ export default function ProjectForm({ opened, onClose, onSubmit, initialProject 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<Priority>('média');
+  const [demandIds, setDemandIds] = useState<string[]>([]);
+  const [searchDemand, setSearchDemand] = useState('');
+  const [foundDemands, setFoundDemands] = useState<Demand[]>([]);
+  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     if (opened) {
       setName(initialProject?.name || '');
       setDescription(initialProject?.description || '');
       setPriority(initialProject?.priority || 'média');
+      setDemandIds(initialProject?.demandIds || []);
     }
   }, [opened, initialProject]);
 
+  useEffect(() => {
+    const fetchDemands = async () => {
+      if (searchDemand.length < 2) {
+        setFoundDemands([]);
+        return;
+      }
+
+      setSearching(true);
+      try {
+        const sanitizedSearch = searchDemand.replace(/\//g, '_');
+        // We search by the sanitized ID
+        const q = query(
+          collection(db, 'demands'),
+          orderBy('id'),
+          startAt(sanitizedSearch),
+          endAt(sanitizedSearch + '\uf8ff'),
+          limit(10)
+        );
+        
+        const snapshot = await getDocs(q);
+        const results = snapshot.docs.map(doc => doc.data() as Demand);
+        setFoundDemands(results);
+      } catch (err) {
+        console.error("Error searching demands:", err);
+      } finally {
+        setSearching(false);
+      }
+    };
+
+    const timeoutId = setTimeout(fetchDemands, 500);
+    return () => clearTimeout(timeoutId);
+  }, [searchDemand]);
+
   const handleSubmit = () => {
     if (!name) return;
-    onSubmit({ name, description, priority });
+    onSubmit({ name, description, priority, demandIds });
     onClose();
   };
+
+  // Prepare data for MultiSelect
+  // We want to combine already selected demandIds with foundDemands to ensure they are always visible
+  // But wait, demandIds contains the original IDs (with /)
+  const allAvailableDemands = [...foundDemands];
+  
+  // If we have selected IDs that are not in foundDemands, we should probably fetch them? 
+  // For now, let's just make sure the selected IDs are part of the data options so they show up
+  const selectData = [
+    ...demandIds.map(id => ({ value: id, label: id })),
+    ...foundDemands
+      .filter(d => !demandIds.includes(d.id))
+      .map(d => ({ 
+        value: d.id, 
+        label: `${d.id} - ${d.requester}${d.projectId ? ' (OCUPADA)' : ''}`,
+        disabled: !!d.projectId
+      }))
+  ];
 
   return (
     <Modal opened={opened} onClose={onClose} title={initialProject ? "Editar Projeto" : "Novo Projeto"} radius={0} size="lg">
@@ -39,19 +97,38 @@ export default function ProjectForm({ opened, onClose, onSubmit, initialProject 
         mb="md"
         radius={0}
       />
-      <Select
-        label="Prioridade"
-        placeholder="Selecione a prioridade"
-        data={[
-          { value: 'baixa', label: 'Baixa' },
-          { value: 'média', label: 'Média' },
-          { value: 'alta', label: 'Alta' },
-        ]}
-        value={priority}
-        onChange={(val) => setPriority(val as Priority)}
+      
+      <Group grow mb="md">
+        <Select
+          label="Prioridade"
+          placeholder="Selecione a prioridade"
+          data={[
+            { value: 'baixa', label: 'Baixa' },
+            { value: 'média', label: 'Média' },
+            { value: 'alta', label: 'Alta' },
+          ]}
+          value={priority}
+          onChange={(val) => setPriority(val as Priority)}
+          radius={0}
+        />
+      </Group>
+
+      <MultiSelect
+        label="Demandas Associadas"
+        description="Digite o número da demanda para buscar"
+        placeholder="Busque por número da demanda (ex: 123/2026)"
+        data={selectData}
+        value={demandIds}
+        onChange={setDemandIds}
+        searchable
+        searchValue={searchDemand}
+        onSearchChange={setSearchDemand}
+        nothingFoundMessage={searching ? <Loader size="xs" /> : "Nenhuma demanda encontrada"}
         mb="md"
         radius={0}
+        hidePickedOptions
       />
+
       <Textarea
         label="Descrição"
         placeholder="Digite a descrição do projeto"
@@ -60,7 +137,7 @@ export default function ProjectForm({ opened, onClose, onSubmit, initialProject 
         mb="xl"
         radius={0}
         autosize
-        minRows={10}
+        minRows={5}
       />
       <Group justify="flex-end">
         <Button variant="outline" onClick={onClose} radius={0}>Cancelar</Button>

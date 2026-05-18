@@ -43,7 +43,8 @@ import {
   IconAlertCircle,
   IconCalendar,
   IconCheck,
-  IconX
+  IconX,
+  IconClipboardList
 } from '@tabler/icons-react';
 import { getContrastColor } from './utils';
 import { 
@@ -68,7 +69,9 @@ import {
   deleteDoc, 
   doc, 
   Timestamp, 
-  orderBy 
+  orderBy,
+  deleteField,
+  writeBatch
 } from 'firebase/firestore';
 import { Project, Task, Tag, GanttTask, ProjectComment } from './types';
 import CustomTimeline from './components/CustomTimeline';
@@ -78,6 +81,8 @@ import TaskForm from './components/TaskForm';
 import TagManager from './components/TagManager';
 import Dashboard from './components/Dashboard';
 import DailyView from './components/DailyView';
+import DemandManager from './components/DemandManager';
+import DemandSelectorModal from './components/DemandSelectorModal';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
 
@@ -112,7 +117,7 @@ function MainContent() {
   const [allComments, setAllComments] = useState<ProjectComment[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [projectSearch, setProjectSearch] = useState('');
-  const [activeView, setActiveView] = useState<'projects' | 'tags' | 'dashboard' | 'daily'>('dashboard');
+  const [activeView, setActiveView] = useState<'projects' | 'tags' | 'dashboard' | 'daily' | 'demands'>('dashboard');
   const [showCompleted, setShowCompleted] = useState(true);
   const [timelineTargetDate, setTimelineTargetDate] = useState<Date | null>(null);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
@@ -129,6 +134,7 @@ function MainContent() {
   // Modals state
   const [projectModalOpened, setProjectModalOpened] = useState(false);
   const [taskModalOpened, setTaskModalOpened] = useState(false);
+  const [demandSelectorOpened, setDemandSelectorOpened] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
@@ -235,11 +241,21 @@ function MainContent() {
   const handleAddProject = async (data: Partial<Project>) => {
     if (!user) return;
     try {
-      await addDoc(collection(db, 'projects'), {
+      const docRef = await addDoc(collection(db, 'projects'), {
         ...data,
         ownerId: user.uid,
         createdAt: Timestamp.now()
       });
+
+      // Update associated demands
+      if (data.demandIds && data.demandIds.length > 0) {
+        const batch = writeBatch(db);
+        for (const demandId of data.demandIds) {
+          const demandRef = doc(db, 'demands', demandId.replace(/\//g, '_'));
+          batch.update(demandRef, { projectId: docRef.id });
+        }
+        await batch.commit();
+      }
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, 'projects');
     }
@@ -249,7 +265,33 @@ function MainContent() {
     const projectId = id || editingProject?.id || selectedProjectId;
     if (!projectId) return;
     try {
+      const oldProject = projects.find(p => p.id === projectId);
       await updateDoc(doc(db, 'projects', projectId), data);
+
+      // Status change logic for demands if demandIds changed
+      if (data.demandIds !== undefined && oldProject) {
+        const oldDemandIds = oldProject.demandIds || [];
+        const newDemandIds = data.demandIds;
+
+        const batch = writeBatch(db);
+
+        // Demands removed from project
+        const removedIds = oldDemandIds.filter(id => !newDemandIds.includes(id));
+        for (const id of removedIds) {
+          const demandRef = doc(db, 'demands', id.replace(/\//g, '_'));
+          batch.update(demandRef, { projectId: deleteField() });
+        }
+
+        // Demands added to project
+        const addedIds = newDemandIds.filter(id => !oldDemandIds.includes(id));
+        for (const id of addedIds) {
+          const demandRef = doc(db, 'demands', id.replace(/\//g, '_'));
+          batch.update(demandRef, { projectId: projectId });
+        }
+
+        await batch.commit();
+      }
+
       setEditingProject(null);
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `projects/${projectId}`);
@@ -390,13 +432,6 @@ function MainContent() {
               radius={0}
             />
             <NavLink
-              label="Projetos"
-              leftSection={<IconFolder size={18} />}
-              active={activeView === 'projects'}
-              onClick={() => setActiveView('projects')}
-              radius={0}
-            />
-            <NavLink
               label="Etiquetas"
               leftSection={<IconTags size={18} />}
               active={activeView === 'tags'}
@@ -410,11 +445,17 @@ function MainContent() {
               onClick={() => setActiveView('daily')}
               radius={0}
             />
+            <NavLink
+              label="Gestor de Demandas"
+              leftSection={<IconClipboardList size={18} />}
+              active={activeView === 'demands'}
+              onClick={() => setActiveView('demands')}
+              radius={0}
+            />
           </Stack>
           <Divider my="sm" />
         </AppShell.Section>
 
-        {activeView === 'projects' && (
           <AppShell.Section grow component={ScrollArea}>
             <TextInput
               placeholder="Buscar projetos..."
@@ -447,8 +488,11 @@ function MainContent() {
                     {proj.priority}
                   </Badge>
                 }
-                active={selectedProjectId === proj.id}
-                onClick={() => setSelectedProjectId(proj.id)}
+                active={selectedProjectId === proj.id && activeView === 'projects'}
+                onClick={() => {
+                  setSelectedProjectId(proj.id);
+                  setActiveView('projects');
+                }}
                 leftSection={<IconFolder size={16} />}
                 radius={0}
                 rightSection={
@@ -467,7 +511,6 @@ function MainContent() {
               />
             ))}
           </AppShell.Section>
-        )}
         <AppShell.Section>
           <Divider my="sm" />
           <Group justify="space-between" px="xs" pb="xs">
@@ -494,6 +537,13 @@ function MainContent() {
               onProjectClick={(projectId) => { setSelectedProjectId(projectId); setActiveView('projects'); }}
               userId={user.uid}
             />
+          </Box>
+        ) : activeView === 'demands' ? (
+          <Box style={{ flex: 1, overflow: 'hidden' }} p="md">
+            <DemandManager onNavigateToProject={(id) => {
+              setSelectedProjectId(id);
+              setActiveView('projects');
+            }} />
           </Box>
         ) : activeView === 'tags' ? (
           <Box style={{ flex: 1, overflow: 'auto' }}>
@@ -538,18 +588,32 @@ function MainContent() {
                       <Title order={5} onClick={() => setDescriptionExpanded(!descriptionExpanded)} style={{ flex: 1 }}>Descrição do Projeto</Title>
                       <Group gap={0}>
                         {descriptionExpanded && !isEditingDescription && (
-                          <ActionIcon 
-                            variant="subtle" 
-                            size="sm" 
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              const proj = projects.find(p => p.id === selectedProjectId);
-                              setTempDescription(proj?.description || '');
-                              setIsEditingDescription(true);
-                            }}
-                          >
-                            <IconEdit size={16} />
-                          </ActionIcon>
+                          <Group gap={0}>
+                            <ActionIcon 
+                              variant="subtle" 
+                              size="sm" 
+                              title="Editar Demandas"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDemandSelectorOpened(true);
+                              }}
+                            >
+                              <IconClipboardList size={16} />
+                            </ActionIcon>
+                            <ActionIcon 
+                              variant="subtle" 
+                              size="sm" 
+                              title="Editar Descrição"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const proj = projects.find(p => p.id === selectedProjectId);
+                                setTempDescription(proj?.description || '');
+                                setIsEditingDescription(true);
+                              }}
+                            >
+                              <IconEdit size={16} />
+                            </ActionIcon>
+                          </Group>
                         )}
                         <ActionIcon variant="subtle" size="sm" onClick={() => setDescriptionExpanded(!descriptionExpanded)}>
                           {descriptionExpanded ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
@@ -605,9 +669,22 @@ function MainContent() {
                           </Group>
                         </Box>
                       ) : (
-                        <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-                          {projects.find(p => p.id === selectedProjectId)?.description || 'Sem descrição definida.'}
-                        </Text>
+                        <Box>
+                          {projects.find(p => p.id === selectedProjectId)?.demandIds && (projects.find(p => p.id === selectedProjectId)?.demandIds?.length || 0) > 0 && (
+                            <Box mb="xs">
+                              <Text size="xs" fw={700} c="blue" inherit component="span" pr={4}>
+                                DEMANDAS:
+                              </Text>
+                              <Text size="xs" fw={500} inherit component="span">
+                                {projects.find(p => p.id === selectedProjectId)?.demandIds?.join(', ')}
+                              </Text>
+                              <Divider my={8} />
+                            </Box>
+                          )}
+                          <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                            {projects.find(p => p.id === selectedProjectId)?.description || 'Sem descrição definida.'}
+                          </Text>
+                        </Box>
                       )}
                     </Box>
                   )}
@@ -789,6 +866,18 @@ function MainContent() {
           onClose={() => setProjectModalOpened(false)} 
           onSubmit={editingProject ? handleUpdateProject : handleAddProject}
           initialProject={editingProject}
+        />
+
+        <DemandSelectorModal
+          opened={demandSelectorOpened}
+          onClose={() => setDemandSelectorOpened(false)}
+          onSave={async (demandIds) => {
+            if (selectedProjectId) {
+              await handleUpdateProject({ demandIds }, selectedProjectId);
+              setDemandSelectorOpened(false);
+            }
+          }}
+          initialDemandIds={projects.find(p => p.id === selectedProjectId)?.demandIds || []}
         />
 
         <TaskForm 

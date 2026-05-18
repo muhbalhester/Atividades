@@ -18,6 +18,7 @@ export interface Project {
   name: string;
   description: string;
   priority: Priority;
+  demandIds?: string[];
   ownerId: string;
   createdAt: Timestamp;
 }
@@ -49,4 +50,27 @@ export interface ProjectComment {
   userPhoto?: string;
   isSystem?: boolean;
   createdAt: Timestamp;
+}
+
+export interface Demand {
+  id: string; // "Demanda"
+  contrFutPNCP?: string | null;
+  unit?: string | null;
+  managerCenter?: string | null;
+  requester: string;
+  type?: string | null;
+  purpose: string;
+  registrationDate: Timestamp;
+  forwardDate?: Timestamp | null;
+  status: string; // "Situação"
+  previousStatus?: string | null;
+  lastUpdateType?: 'new' | 'updated' | null;
+  lastSyncId?: string | null;
+  projectId?: string | null;
+  returned?: string | null;
+  etp?: string | null;
+  arp?: string | null;
+  trp?: string | null;
+  createdAt: Timestamp;
+  updatedAt?: Timestamp | null;
 }

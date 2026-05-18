@@ -57,8 +57,9 @@ service cloud.firestore {
     }
 
     function isValidProject(data) {
-      return data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
-             (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 20000)) &&
+             (!('demandIds' in data) || (data.demandIds is list)) &&
              data.priority in ['baixa', 'média', 'alta'] &&
              data.ownerId is string &&
              data.createdAt is timestamp;
@@ -66,8 +67,8 @@ service cloud.firestore {
 
     function isValidTask(data) {
       return data.projectId is string &&
-             data.title is string && data.title.size() > 0 && data.title.size() <= 100 &&
-             (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 5000)) &&
              data.startDate is timestamp &&
              data.endDate is timestamp &&
              data.startDate <= data.endDate &&
@@ -79,15 +80,37 @@ service cloud.firestore {
     }
 
     function isValidTag(data) {
-      return data.name is string && data.name.size() > 0 && data.name.size() <= 50 &&
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
              data.color is string && data.color.matches("^#[0-9a-fA-F]{6}$") &&
              data.ownerId is string &&
              data.createdAt is timestamp;
     }
 
+    function isValidDemand(data) {
+      return data.id is string && 
+             data.requester is string &&
+             data.status is string &&
+             data.purpose is string &&
+             (data.registrationDate is timestamp || !('registrationDate' in data)) &&
+             (data.createdAt is timestamp || !('createdAt' in data));
+    }
+
     // ===============================================================
     // Rules
     // ===============================================================
+
+    match /demands/{demandId} {
+      allow read: if isAuthorizedUser();
+      allow create: if isAuthorizedUser() && isValidDemand(request.resource.data);
+      allow update: if isAuthorizedUser() && isValidDemand(request.resource.data) &&
+                      (!('createdAt' in resource.data) || !('createdAt' in request.resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isAuthorizedUser();
+    }
+
+    match /metadata/{metaId} {
+      allow read: if isAuthorizedUser();
+      allow write: if isAuthorizedUser();
+    }
 
     match /tags/{tagId} {
       allow read: if isAuthorizedUser();

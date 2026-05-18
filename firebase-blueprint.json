@@ -8,6 +8,7 @@
         "name": { "type": "string", "description": "The name of the project" },
         "description": { "type": "string", "description": "The description of the project" },
         "priority": { "type": "string", "enum": ["baixa", "média", "alta"], "description": "The priority of the project" },
+        "demandIds": { "type": "array", "items": { "type": "string" }, "description": "List of associated demand IDs" },
         "ownerId": { "type": "string", "description": "The UID of the user who owns this project" },
         "createdAt": { "type": "string", "format": "date-time", "description": "When the project was created" }
       },
@@ -56,6 +57,33 @@
         "createdAt": { "type": "string", "format": "date-time", "description": "When the tag was created" }
       },
       "required": ["name", "color", "ownerId", "createdAt"]
+    },
+    "Demand": {
+      "title": "Demand",
+      "description": "A demand processed from a CSV file",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique number of the demand" },
+        "requester": { "type": "string", "description": "The person who requested the demand" },
+        "status": { "type": "string", "description": "The current status of the demand" },
+        "previousStatus": { "type": "string", "description": "Status before the last update" },
+        "lastUpdateType": { "type": "string", "enum": ["new", "updated"], "description": "Type of the last sync update" },
+        "lastSyncId": { "type": "string", "description": "ID of the last sync session" },
+        "purpose": { "type": "string", "description": "The purpose or goal of the demand" },
+        "registrationDate": { "type": "string", "format": "date-time", "description": "When the demand was registered" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the record was created in the database" }
+      },
+      "required": ["id", "requester", "status", "purpose", "registrationDate", "createdAt"]
+    },
+    "SyncMetadata": {
+      "title": "SyncMetadata",
+      "description": "Metadata about demand imports",
+      "type": "object",
+      "properties": {
+        "lastSyncTime": { "type": "string", "format": "date-time", "description": "Last time the demands were imported" },
+        "lastSyncId": { "type": "string", "description": "Unique ID for the last sync session" }
+      },
+      "required": ["lastSyncTime", "lastSyncId"]
     }
   },
   "firestore": {
@@ -74,6 +102,13 @@
     "/tags/{tagId}": {
       "schema": "Tag",
       "description": "Collection of tags"
+    },
+    "/demands/{demandId}": {
+      "schema": "Demand",
+      "description": "Collection of demands"
+    },
+    "/metadata/{metaId}": {
+      "description": "Metadata collection"
     }
   }
 }
