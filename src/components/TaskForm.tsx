@@ -7,7 +7,7 @@ import { Project, Task, Tag } from '../types';
 
 dayjs.locale('pt-br');
 import { Timestamp, collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 
 interface TaskFormProps {
   opened: boolean;
@@ -19,6 +19,7 @@ interface TaskFormProps {
 }
 
 export default function TaskForm({ opened, onClose, onSubmit, projects, initialTask, userId }: TaskFormProps) {
+  const env = useDbEnv();
   const [projectId, setProjectId] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -51,14 +52,14 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
   useEffect(() => {
     if (!userId) return;
     const q = query(
-      collection(db, 'tags'),
+      collection(db, getColName('tags')),
       orderBy('createdAt', 'desc')
     );
     const unsubscribe = onSnapshot(q, (snapshot) => {
       setAvailableTags(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Tag)));
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'tags'));
     return unsubscribe;
-  }, [userId]);
+  }, [userId, env]);
 
   const handleSubmit = () => {
     if (!projectId || !title || !startDate || !endDate) return;

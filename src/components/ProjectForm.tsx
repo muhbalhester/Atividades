@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Modal, TextInput, Textarea, Button, Group, Select, MultiSelect, Text, Loader, Badge } from '@mantine/core';
 import { Project, Priority, Demand } from '../types';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 import { collection, query, getDocs, limit, where, orderBy, startAt, endAt } from 'firebase/firestore';
 
 interface ProjectFormProps {
@@ -12,6 +12,7 @@ interface ProjectFormProps {
 }
 
 export default function ProjectForm({ opened, onClose, onSubmit, initialProject }: ProjectFormProps) {
+  const env = useDbEnv();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<Priority>('média');
@@ -41,7 +42,7 @@ export default function ProjectForm({ opened, onClose, onSubmit, initialProject 
         const sanitizedSearch = searchDemand.replace(/\//g, '_');
         // We search by the sanitized ID
         const q = query(
-          collection(db, 'demands'),
+          collection(db, getColName('demands')),
           orderBy('id'),
           startAt(sanitizedSearch),
           endAt(sanitizedSearch + '\uf8ff'),
@@ -60,7 +61,7 @@ export default function ProjectForm({ opened, onClose, onSubmit, initialProject 
 
     const timeoutId = setTimeout(fetchDemands, 500);
     return () => clearTimeout(timeoutId);
-  }, [searchDemand]);
+  }, [searchDemand, env]);
 
   const handleSubmit = () => {
     if (!name) return;

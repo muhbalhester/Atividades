@@ -20,12 +20,14 @@ import {
   Switch,
   Checkbox,
   Menu,
-  Modal
+  Modal,
+  SegmentedControl,
+  Textarea
 } from '@mantine/core';
-import { IconUpload, IconSearch, IconAlertCircle, IconCheck, IconTrash, IconClipboardList, IconPointFilled, IconClock, IconFilter } from '@tabler/icons-react';
+import { IconUpload, IconSearch, IconAlertCircle, IconCheck, IconTrash, IconClipboardList, IconPointFilled, IconClock, IconFilter, IconEdit, IconDeviceFloppy, IconX, IconChevronDown, IconChevronUp, IconNotes, IconExternalLink } from '@tabler/icons-react';
 import Papa from 'papaparse';
-import { db, handleFirestoreError, OperationType } from '../firebase';
-import { collection, onSnapshot, query, orderBy, doc, Timestamp, deleteDoc, writeBatch, setDoc } from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
+import { collection, onSnapshot, query, orderBy, doc, Timestamp, deleteDoc, writeBatch, setDoc, updateDoc } from 'firebase/firestore';
 import { Demand } from '../types';
 import dayjs from 'dayjs';
 
@@ -39,26 +41,36 @@ interface DemandManagerProps {
 }
 
 export default function DemandManager({ onNavigateToProject }: DemandManagerProps) {
+  const env = useDbEnv();
   const [demands, setDemands] = useState<Demand[]>([]);
   const [syncMeta, setSyncMeta] = useState<SyncMetadata | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string[]>(['Para compras']);
+  const [projectAssociationFilter, setProjectAssociationFilter] = useState<string>('all');
+  const [purchasesFilter, setPurchasesFilter] = useState<string>('all');
   const [onlyChangedToBuying, setOnlyChangedToBuying] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
   const [deleteModalOpened, setDeleteModalOpened] = useState(false);
   const [demandToDelete, setDemandToDelete] = useState<Demand | null>(null);
   const [isDeletingAll, setIsDeletingAll] = useState(false);
+  const [expandedDemandId, setExpandedDemandId] = useState<string | null>(null);
+  const [editingDemandId, setEditingDemandId] = useState<string | null>(null);
+  const [observationDraft, setObservationDraft] = useState('');
+  const [editingDriveId, setEditingDriveId] = useState<string | null>(null);
+  const [driveDraft, setDriveDraft] = useState('');
+  const [editingSeiId, setEditingSeiId] = useState<string | null>(null);
+  const [seiDraft, setSeiDraft] = useState('');
 
   useEffect(() => {
-    const qDemands = query(collection(db, 'demands'), orderBy('registrationDate', 'desc'));
+    const qDemands = query(collection(db, getColName('demands')), orderBy('registrationDate', 'desc'));
     const unsubscribeDemands = onSnapshot(qDemands, (snapshot) => {
       setDemands(snapshot.docs.map(doc => ({ ...doc.data() } as Demand)));
       setLoading(false);
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'demands'));
 
-    const unsubscribeMeta = onSnapshot(doc(db, 'metadata', 'demandsSync'), (snapshot) => {
+    const unsubscribeMeta = onSnapshot(doc(db, getColName('metadata'), 'demandsSync'), (snapshot) => {
       if (snapshot.exists()) {
         setSyncMeta(snapshot.data() as SyncMetadata);
       }
@@ -68,7 +80,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
       unsubscribeDemands();
       unsubscribeMeta();
     };
-  }, []);
+  }, [env]);
 
   const handleDeleteAllDemands = async () => {
     setDeleteModalOpened(false);
@@ -80,7 +92,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
 
       for (const demand of demands) {
         const safeId = demand.id.replace(/\//g, '_');
-        const demandRef = doc(db, 'demands', safeId);
+        const demandRef = doc(db, getColName('demands'), safeId);
         batch.delete(demandRef);
         count++;
 
@@ -93,7 +105,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
       await batch.commit();
       
       // Also clear sync metadata 
-      await setDoc(doc(db, 'metadata', 'demandsSync'), {
+      await setDoc(doc(db, getColName('metadata'), 'demandsSync'), {
         lastSyncTime: Timestamp.now(),
         lastSyncId: 'cleared'
       });
@@ -112,10 +124,49 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
     if (!demandToDelete) return;
     try {
       const safeId = demandToDelete.id.replace(/\//g, '_');
-      await deleteDoc(doc(db, 'demands', safeId));
+      await deleteDoc(doc(db, getColName('demands'), safeId));
       setDemandToDelete(null);
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `demands/${demandToDelete.id}`);
+    }
+  };
+
+  const handleSaveObservation = async (demandId: string) => {
+    try {
+      const safeId = demandId.replace(/\//g, '_');
+      await updateDoc(doc(db, getColName('demands'), safeId), {
+        observations: observationDraft,
+        updatedAt: Timestamp.now()
+      });
+      setEditingDemandId(null);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `demands/${demandId}`);
+    }
+  };
+
+  const handleSaveDriveUrl = async (demandId: string) => {
+    try {
+      const safeId = demandId.replace(/\//g, '_');
+      await updateDoc(doc(db, getColName('demands'), safeId), {
+        googleDriveUrl: driveDraft || null,
+        updatedAt: Timestamp.now()
+      });
+      setEditingDriveId(null);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `demands/${demandId}`);
+    }
+  };
+
+  const handleSaveSeiUrl = async (demandId: string) => {
+    try {
+      const safeId = demandId.replace(/\//g, '_');
+      await updateDoc(doc(db, getColName('demands'), safeId), {
+        seiProcessUrl: seiDraft || null,
+        updatedAt: Timestamp.now()
+      });
+      setEditingSeiId(null);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `demands/${demandId}`);
     }
   };
 
@@ -176,6 +227,9 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
               etp: row['ETP'] || null,
               arp: row['ARP'] || null,
               trp: row['TRP'] || null,
+              observations: existingDemand?.observations || null,
+              googleDriveUrl: existingDemand?.googleDriveUrl || null,
+              seiProcessUrl: existingDemand?.seiProcessUrl || null,
               createdAt: existingDemand?.createdAt || Timestamp.now(),
               updatedAt: syncTime
             };
@@ -215,7 +269,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
               }
             }
 
-            const demandRef = doc(db, 'demands', safeId);
+            const demandRef = doc(db, getColName('demands'), safeId);
             batch.set(demandRef, demandData);
             count++;
             if (isNew) newCount++;
@@ -228,7 +282,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
           }
 
           // Update sync metadata
-          const metaRef = doc(db, 'metadata', 'demandsSync');
+          const metaRef = doc(db, getColName('metadata'), 'demandsSync');
           batch.set(metaRef, {
             lastSyncTime: syncTime,
             lastSyncId: syncId
@@ -252,6 +306,86 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
       }
     });
   };
+  
+  const handleSyncPurchases = async (file: File | null) => {
+    if (!file) return;
+    setUploading(true);
+    setMessage(null);
+
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      delimiter: ";",
+      complete: async (results) => {
+        try {
+          // Map to accumulate unique purchases for each demand (using safeId as the key)
+          const demandPurchasesMap = new Map<string, Set<string>>();
+
+          for (const row of results.data as any[]) {
+            const rawId = String(row['Demanda'] || '').trim();
+            if (!rawId) continue;
+            const safeId = rawId.replace(/\//g, '_');
+
+            if (!demandPurchasesMap.has(safeId)) {
+              demandPurchasesMap.set(safeId, new Set<string>());
+            }
+
+            const purchase = String(row['Compra'] || '').trim();
+            if (purchase && purchase !== '-' && purchase !== '""' && purchase !== "''") {
+              const cleanPurchase = purchase.replace(/^['"]|['"]$/g, '').trim();
+              if (cleanPurchase) {
+                demandPurchasesMap.get(safeId)!.add(cleanPurchase);
+              }
+            }
+          }
+
+          // Gather list of matching existing demands
+          const existingDemandsMap = new Map<string, Demand>();
+          demands.forEach(d => existingDemandsMap.set(d.id, d));
+
+          let batch = writeBatch(db);
+          let count = 0;
+
+          for (const [safeId, purchaseSet] of Array.from(demandPurchasesMap.entries())) {
+            // "Essa leitura não deve incluir demandas novas no aplicativo, nem deve atualizar outros dados das demandas já inclusas."
+            if (existingDemandsMap.has(safeId)) {
+              const purchasesList = Array.from(purchaseSet).sort();
+              
+              const demandRef = doc(db, getColName('demands'), safeId);
+              batch.update(demandRef, {
+                purchases: purchasesList,
+                updatedAt: Timestamp.now()
+              });
+              count++;
+
+              if (count % 450 === 0) {
+                await batch.commit();
+                batch = writeBatch(db);
+              }
+            }
+          }
+
+          if (count > 0) {
+            await batch.commit();
+          }
+
+          setMessage({ 
+            type: 'success', 
+            text: `Sincronização de compras concluída com sucesso! ${count} demandas existentes foram atualizadas com seus números de compra correspondentes.` 
+          });
+        } catch (error: any) {
+          console.error("Erro ao sincronizar compras:", error);
+          setMessage({ type: 'error', text: `Erro ao sincronizar compras: ${error.message}` });
+        } finally {
+          setUploading(false);
+        }
+      },
+      error: (error) => {
+        setMessage({ type: 'error', text: `Erro na leitura do arquivo CSV de compras: ${error.message}` });
+        setUploading(false);
+      }
+    });
+  };
 
   const filteredDemands = demands.filter(d => {
     const matchesSearch = 
@@ -261,6 +395,13 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
     
     const matchesStatus = statusFilter.length === 0 || statusFilter.some(s => d.status.toLowerCase() === s.toLowerCase());
     
+    let matchesProject = true;
+    if (projectAssociationFilter === 'linked') {
+      matchesProject = !!d.projectId;
+    } else if (projectAssociationFilter === 'unlinked') {
+      matchesProject = !d.projectId;
+    }
+
     let matchesChanged = true;
     if (onlyChangedToBuying) {
       matchesChanged = d.status === 'Para compras' && 
@@ -268,7 +409,14 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                        syncMeta && d.lastSyncId === syncMeta.lastSyncId;
     }
 
-    return matchesSearch && matchesStatus && matchesChanged;
+    let matchesPurchases = true;
+    if (purchasesFilter === 'has_purchases') {
+      matchesPurchases = !!(d.purchases && d.purchases.length > 0);
+    } else if (purchasesFilter === 'no_purchases') {
+      matchesPurchases = !(d.purchases && d.purchases.length > 0);
+    }
+
+    return matchesSearch && matchesStatus && matchesProject && matchesChanged && matchesPurchases;
   });
 
   return (
@@ -306,6 +454,13 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
             {(props) => (
               <Button {...props} leftSection={<IconUpload size={18} />} loading={uploading} radius={0}>
                 Sincronizar Planilha
+              </Button>
+            )}
+          </FileButton>
+          <FileButton onChange={handleSyncPurchases} accept=".csv">
+            {(props) => (
+              <Button {...props} variant="outline" color="blue" leftSection={<IconUpload size={18} />} loading={uploading} radius={0}>
+                Sincronizar Compras
               </Button>
             )}
           </FileButton>
@@ -373,6 +528,32 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
           </Menu.Dropdown>
         </Menu>
         <Box style={{ display: 'flex', alignItems: 'center', alignSelf: 'center', height: 36 }}>
+          <SegmentedControl
+            value={projectAssociationFilter}
+            onChange={setProjectAssociationFilter}
+            data={[
+              { label: 'Todas', value: 'all' },
+              { label: 'C/ Projeto', value: 'linked' },
+              { label: 'S/ Projeto', value: 'unlinked' },
+            ]}
+            radius={0}
+            size="xs"
+          />
+        </Box>
+        <Box style={{ display: 'flex', alignItems: 'center', alignSelf: 'center', height: 36 }}>
+          <SegmentedControl
+            value={purchasesFilter}
+            onChange={setPurchasesFilter}
+            data={[
+              { label: 'Todas', value: 'all' },
+              { label: 'C/ Compras', value: 'has_purchases' },
+              { label: 'S/ Compras', value: 'no_purchases' },
+            ]}
+            radius={0}
+            size="xs"
+          />
+        </Box>
+        <Box style={{ display: 'flex', alignItems: 'center', alignSelf: 'center', height: 36 }}>
           <Switch
             label="MUDOU P/ COMPRAS"
             checked={onlyChangedToBuying}
@@ -399,6 +580,8 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                 const statusChangedToBuying = demand.status === 'Para compras' && 
                                               demand.previousStatus !== 'Para compras' && 
                                               syncMeta && demand.lastSyncId === syncMeta.lastSyncId;
+                const isExpanded = expandedDemandId === demand.id;
+                const isEditing = editingDemandId === demand.id;
 
                 return (
                   <Box 
@@ -406,12 +589,20 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                     p="sm" 
                     style={{ 
                       borderBottom: index < filteredDemands.length - 1 ? '1px solid var(--mantine-color-default-border)' : 'none',
-                      backgroundColor: isNewInSync ? 'rgba(64, 192, 87, 0.05)' : isUpdatedInSync ? 'rgba(34, 139, 230, 0.05)' : index % 2 === 0 ? 'transparent' : 'rgba(0,0,0,0.02)'
+                      backgroundColor: isNewInSync ? 'rgba(64, 192, 87, 0.05)' : isUpdatedInSync ? 'rgba(34, 139, 230, 0.05)' : index % 2 === 0 ? 'transparent' : 'rgba(0,0,0,0.02)',
+                      cursor: 'pointer',
+                      transition: 'background-color 0.2s ease'
+                    }}
+                    onClick={() => {
+                      if (!isEditing) {
+                        setExpandedDemandId(isExpanded ? null : demand.id);
+                      }
                     }}
                   >
                     <Group justify="space-between" align="flex-start" wrap="nowrap">
                       <Stack gap={4} style={{ flex: 1 }}>
                         <Group gap="xs">
+                          {isExpanded ? <IconChevronUp size={16} color="gray" /> : <IconChevronDown size={16} color="gray" />}
                           <Text fw={700} size="sm" c="blue">#{demand.id}</Text>
                           <Divider orientation="vertical" />
                           <Text fw={600} size="sm">{demand.requester}</Text>
@@ -430,6 +621,16 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                               </Badge>
                             </Tooltip>
                           )}
+                          {demand.purchases && demand.purchases.length > 0 && (
+                            <Badge 
+                              size="xs" 
+                              variant="filled" 
+                              color="teal" 
+                              radius={0}
+                            >
+                              {demand.purchases.length} {demand.purchases.length === 1 ? 'Compra' : 'Compras'}
+                            </Badge>
+                          )}
                           {demand.projectId && (
                             <Badge 
                               size="xs" 
@@ -437,15 +638,23 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                               color="blue" 
                               radius={0} 
                               style={{ cursor: 'pointer' }}
-                              onClick={() => onNavigateToProject?.(demand.projectId!)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onNavigateToProject?.(demand.projectId!);
+                              }}
                             >
                               IR AO PROJETO
                             </Badge>
                           )}
+                          {demand.observations && (
+                            <Tooltip label="Possui observações">
+                              <IconNotes size={14} color="var(--mantine-color-blue-filled)" />
+                            </Tooltip>
+                          )}
                         </Group>
                         
                         <Group gap="xs" justify="space-between" wrap="nowrap">
-                          <Text size="sm" c="dimmed" lineClamp={2} style={{ flex: 1 }}>
+                          <Text size="sm" c="dimmed" lineClamp={isExpanded ? undefined : 2} style={{ flex: 1 }}>
                             {demand.purpose}
                           </Text>
                           <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
@@ -454,19 +663,260 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                         </Group>
                       </Stack>
                       
-                      <ActionIcon 
-                        variant="subtle" 
-                        color="red" 
-                        radius={0}
-                        onClick={() => {
-                          setIsDeletingAll(false);
-                          setDemandToDelete(demand);
-                          setDeleteModalOpened(true);
-                        }}
-                      >
-                        <IconTrash size={16} />
-                      </ActionIcon>
+                      <Group gap={4}>
+                        <ActionIcon 
+                          variant="subtle" 
+                          color="red" 
+                          radius={0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setIsDeletingAll(false);
+                            setDemandToDelete(demand);
+                            setDeleteModalOpened(true);
+                          }}
+                        >
+                          <IconTrash size={16} />
+                        </ActionIcon>
+                      </Group>
                     </Group>
+
+                    {isExpanded && (
+                      <Stack mt="md" p="md" style={{ backgroundColor: 'rgba(0,0,0,0.03)', borderLeft: '3px solid var(--mantine-color-blue-filled)' }}>
+                        <Group justify="space-between" align="center">
+                          <Text size="xs" fw={700} c="dimmed" style={{ textTransform: 'uppercase' }}>Observações</Text>
+                          {!isEditing && (
+                            <Button 
+                              variant="subtle" 
+                              size="compact-xs" 
+                              radius={0} 
+                              leftSection={<IconEdit size={12} />}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingDemandId(demand.id);
+                                setObservationDraft(demand.observations || '');
+                              }}
+                            >
+                              Editar
+                            </Button>
+                          )}
+                        </Group>
+                        
+                        {isEditing ? (
+                          <Stack gap="xs" onClick={(e) => e.stopPropagation()}>
+                            <Textarea
+                              placeholder="Digite aqui as observações sobre esta demanda..."
+                              minRows={3}
+                              autosize
+                              value={observationDraft}
+                              onChange={(e) => setObservationDraft(e.currentTarget.value)}
+                              radius={0}
+                            />
+                            <Group justify="flex-end" gap="xs">
+                              <Button 
+                                variant="default" 
+                                size="xs" 
+                                radius={0} 
+                                onClick={() => setEditingDemandId(null)}
+                                leftSection={<IconX size={14} />}
+                              >
+                                Cancelar
+                              </Button>
+                              <Button 
+                                size="xs" 
+                                radius={0} 
+                                onClick={() => handleSaveObservation(demand.id)}
+                                leftSection={<IconDeviceFloppy size={14} />}
+                              >
+                                Gravar
+                              </Button>
+                            </Group>
+                          </Stack>
+                        ) : (
+                          demand.observations ? (
+                            <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                              {demand.observations}
+                            </Text>
+                          ) : (
+                            <Text size="sm" c="dimmed" fs="italic">
+                              Nenhuma observação registrada.
+                            </Text>
+                          )
+                        )}
+                        
+                        <Divider label="Detalhes Adicionais" labelPosition="center" color="rgba(0,0,0,0.05)" />
+                        
+                        <Group gap="xl">
+                          <Stack gap={2}>
+                            <Text size="xs" c="dimmed" fw={700}>CENTRO GERENCIAL</Text>
+                            <Text size="sm">{demand.managerCenter || '-'}</Text>
+                          </Stack>
+                          <Stack gap={2}>
+                            <Text size="xs" c="dimmed" fw={700}>TIPO</Text>
+                            <Text size="sm">{demand.type || '-'}</Text>
+                          </Stack>
+                          <Stack gap={2}>
+                            <Text size="xs" c="dimmed" fw={700}>UNIDADE</Text>
+                            <Text size="sm">{demand.unit || '-'}</Text>
+                          </Stack>
+                          <Stack gap={2}>
+                            <Text size="xs" c="dimmed" fw={700}>PNCP</Text>
+                            <Text size="sm">{demand.contrFutPNCP || '-'}</Text>
+                          </Stack>
+                          <Stack gap={2}>
+                            <Text size="xs" c="dimmed" fw={700}>COMPRA(S)</Text>
+                            <Text size="sm">
+                              {demand.purchases && demand.purchases.length > 0 
+                                ? demand.purchases.join(', ') 
+                                : '-'}
+                            </Text>
+                          </Stack>
+                        </Group>
+
+                        <Divider label="Documentos e Links" labelPosition="center" color="rgba(0,0,0,0.05)" />
+                        
+                        <Group gap="xl" align="flex-start" style={{ width: '100%' }}>
+                          <Stack gap={2} style={{ minWidth: '250px', flex: 1 }} onClick={(e) => e.stopPropagation()}>
+                            <Text size="xs" c="dimmed" fw={700}>PASTA GOOGLE DRIVE</Text>
+                            {editingDriveId === demand.id ? (
+                              <Group gap="xs" wrap="nowrap" align="center" style={{ width: '100%' }}>
+                                <TextInput
+                                  size="xs"
+                                  placeholder="Link da pasta no Google Drive"
+                                  value={driveDraft}
+                                  onChange={(e) => setDriveDraft(e.currentTarget.value)}
+                                  radius={0}
+                                  style={{ flex: 1 }}
+                                />
+                                <ActionIcon 
+                                  size="sm" 
+                                  color="green" 
+                                  variant="filled" 
+                                  radius={0}
+                                  onClick={() => handleSaveDriveUrl(demand.id)}
+                                >
+                                  <IconCheck size={14} />
+                                </ActionIcon>
+                                <ActionIcon 
+                                  size="sm" 
+                                  color="red" 
+                                  variant="subtle" 
+                                  radius={0}
+                                  onClick={() => setEditingDriveId(null)}
+                                >
+                                  <IconX size={14} />
+                                </ActionIcon>
+                              </Group>
+                            ) : (
+                              <Group gap="xs" wrap="nowrap" align="center">
+                                {demand.googleDriveUrl ? (
+                                  <Text 
+                                    size="sm" 
+                                    component="a" 
+                                    href={demand.googleDriveUrl} 
+                                    target="_blank" 
+                                    rel="noreferrer noopener" 
+                                    c="blue"
+                                    style={{ 
+                                      textDecoration: 'underline', 
+                                      display: 'inline-flex', 
+                                      alignItems: 'center', 
+                                      gap: '4px',
+                                      wordBreak: 'break-all'
+                                    }}
+                                  >
+                                    Acessar Pasta <IconExternalLink size={12} />
+                                  </Text>
+                                ) : (
+                                  <Text size="sm" c="dimmed" fs="italic">Não informado</Text>
+                                )}
+                                <ActionIcon 
+                                  size="xs" 
+                                  variant="subtle" 
+                                  color="blue" 
+                                  radius={0}
+                                  onClick={() => {
+                                    setEditingDriveId(demand.id);
+                                    setDriveDraft(demand.googleDriveUrl || '');
+                                  }}
+                                >
+                                  <IconEdit size={12} />
+                                </ActionIcon>
+                              </Group>
+                            )}
+                          </Stack>
+
+                          <Stack gap={2} style={{ minWidth: '250px', flex: 1 }} onClick={(e) => e.stopPropagation()}>
+                            <Text size="xs" c="dimmed" fw={700}>PROCESSO SEI</Text>
+                            {editingSeiId === demand.id ? (
+                              <Group gap="xs" wrap="nowrap" align="center" style={{ width: '100%' }}>
+                                <TextInput
+                                  size="xs"
+                                  placeholder="Link do processo no SEI"
+                                  value={seiDraft}
+                                  onChange={(e) => setSeiDraft(e.currentTarget.value)}
+                                  radius={0}
+                                  style={{ flex: 1 }}
+                                />
+                                <ActionIcon 
+                                  size="sm" 
+                                  color="green" 
+                                  variant="filled" 
+                                  radius={0}
+                                  onClick={() => handleSaveSeiUrl(demand.id)}
+                                >
+                                  <IconCheck size={14} />
+                                </ActionIcon>
+                                <ActionIcon 
+                                  size="sm" 
+                                  color="red" 
+                                  variant="subtle" 
+                                  radius={0}
+                                  onClick={() => setEditingSeiId(null)}
+                                >
+                                  <IconX size={14} />
+                                </ActionIcon>
+                              </Group>
+                            ) : (
+                              <Group gap="xs" wrap="nowrap" align="center">
+                                {demand.seiProcessUrl ? (
+                                  <Text 
+                                    size="sm" 
+                                    component="a" 
+                                    href={demand.seiProcessUrl} 
+                                    target="_blank" 
+                                    rel="noreferrer noopener" 
+                                    c="blue"
+                                    style={{ 
+                                      textDecoration: 'underline', 
+                                      display: 'inline-flex', 
+                                      alignItems: 'center', 
+                                      gap: '4px',
+                                      wordBreak: 'break-all'
+                                    }}
+                                  >
+                                    Acessar Processo <IconExternalLink size={12} />
+                                  </Text>
+                                ) : (
+                                  <Text size="sm" c="dimmed" fs="italic">Não informado</Text>
+                                )}
+                                <ActionIcon 
+                                  size="xs" 
+                                  variant="subtle" 
+                                  color="blue" 
+                                  radius={0}
+                                  onClick={() => {
+                                    setEditingSeiId(demand.id);
+                                    setSeiDraft(demand.seiProcessUrl || '');
+                                  }}
+                                >
+                                  <IconEdit size={12} />
+                                </ActionIcon>
+                              </Group>
+                            )}
+                          </Stack>
+                        </Group>
+                      </Stack>
+                    )}
                   </Box>
                 );
               })}

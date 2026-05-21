@@ -22,7 +22,7 @@ import {
 } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { Task, Tag } from '../types';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { getContrastColor } from '../utils';
 
@@ -38,6 +38,7 @@ interface CustomTimelineProps {
 const ROW_HEIGHT = 48;
 
 export default function CustomTimeline({ tasks, onTaskClick, showCompleted, onToggleShowCompleted, targetDate, userId }: CustomTimelineProps) {
+  const env = useDbEnv();
   const { colorScheme } = useMantineColorScheme();
   const [centerDate, setCenterDate] = useState(dayjs().startOf('day'));
   const [availableTags, setAvailableTags] = useState<Tag[]>([]);
@@ -45,13 +46,13 @@ export default function CustomTimeline({ tasks, onTaskClick, showCompleted, onTo
   useEffect(() => {
     if (!userId) return;
     const q = query(
-      collection(db, 'tags')
+      collection(db, getColName('tags'))
     );
     const unsubscribe = onSnapshot(q, (snapshot) => {
       setAvailableTags(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Tag)));
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'tags'));
     return unsubscribe;
-  }, [userId]);
+  }, [userId, env]);
 
   // Update center date when targetDate prop changes
   useEffect(() => {

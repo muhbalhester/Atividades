@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Box, Text, Paper, Stack, TextInput, ActionIcon, Group, Avatar, ScrollArea, Divider, Badge, useMantineColorScheme } from '@mantine/core';
 import { IconSend, IconMessage2, IconRobot } from '@tabler/icons-react';
 import { collection, query, where, orderBy, onSnapshot, addDoc, Timestamp } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 import { ProjectComment } from '../types';
 import dayjs from 'dayjs';
 import { User } from 'firebase/auth';
@@ -13,6 +13,7 @@ interface CommentsProps {
 }
 
 export default function Comments({ projectId, user }: CommentsProps) {
+  const env = useDbEnv();
   const { colorScheme } = useMantineColorScheme();
   const [comments, setComments] = useState<ProjectComment[]>([]);
   const [newComment, setNewComment] = useState('');
@@ -20,7 +21,7 @@ export default function Comments({ projectId, user }: CommentsProps) {
 
   useEffect(() => {
     const q = query(
-      collection(db, 'comments'),
+      collection(db, getColName('comments')),
       where('projectId', '==', projectId),
       orderBy('createdAt', 'desc')
     );
@@ -30,14 +31,14 @@ export default function Comments({ projectId, user }: CommentsProps) {
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'comments'));
 
     return unsubscribe;
-  }, [projectId]);
+  }, [projectId, env]);
 
   const handleSubmit = async () => {
     if (!newComment.trim() || submitting) return;
 
     setSubmitting(true);
     try {
-      await addDoc(collection(db, 'comments'), {
+      await addDoc(collection(db, getColName('comments')), {
         projectId,
         text: newComment.trim(),
         userId: user.uid,

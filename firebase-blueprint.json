@@ -84,9 +84,24 @@
         "lastSyncId": { "type": "string", "description": "Unique ID for the last sync session" }
       },
       "required": ["lastSyncTime", "lastSyncId"]
+    },
+    "AuthorizedUser": {
+      "title": "AuthorizedUser",
+      "description": "An email address authorized to access and modify data in the application",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "description": "The email of the authorized user" },
+        "addedBy": { "type": "string", "description": "The UID or email of the person who authorized them" },
+        "addedAt": { "type": "string", "format": "date-time", "description": "When the user was authorized" }
+      },
+      "required": ["email", "addedAt"]
     }
   },
   "firestore": {
+    "/authorized_users/{email}": {
+      "schema": "AuthorizedUser",
+      "description": "Emails allowed to log in and manage elements"
+    },
     "/projects/{projectId}": {
       "schema": "Project",
       "description": "Collection of projects"

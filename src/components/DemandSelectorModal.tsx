@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Modal, MultiSelect, Button, Group, Loader, Text } from '@mantine/core';
 import { Demand } from '../types';
-import { db } from '../firebase';
+import { db, getColName, useDbEnv } from '../firebase';
 import { collection, query, getDocs, limit, orderBy, startAt, endAt } from 'firebase/firestore';
 
 interface DemandSelectorModalProps {
@@ -12,6 +12,7 @@ interface DemandSelectorModalProps {
 }
 
 export default function DemandSelectorModal({ opened, onClose, onSave, initialDemandIds }: DemandSelectorModalProps) {
+  const env = useDbEnv();
   const [demandIds, setDemandIds] = useState<string[]>([]);
   const [searchDemand, setSearchDemand] = useState('');
   const [foundDemands, setFoundDemands] = useState<Demand[]>([]);
@@ -35,7 +36,7 @@ export default function DemandSelectorModal({ opened, onClose, onSave, initialDe
       try {
         const sanitizedSearch = searchDemand.replace(/\//g, '_');
         const q = query(
-          collection(db, 'demands'),
+          collection(db, getColName('demands')),
           orderBy('id'),
           startAt(sanitizedSearch),
           endAt(sanitizedSearch + '\uf8ff'),
@@ -54,7 +55,7 @@ export default function DemandSelectorModal({ opened, onClose, onSave, initialDe
 
     const timeoutId = setTimeout(fetchDemands, 500);
     return () => clearTimeout(timeoutId);
-  }, [searchDemand]);
+  }, [searchDemand, env]);
 
   const selectData = [
     ...demandIds.map(id => ({ value: id, label: id })),

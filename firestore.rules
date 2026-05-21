@@ -39,8 +39,10 @@ service cloud.firestore {
     }
 
     function isAuthorizedUser() {
-      return isAuthenticated() && 
-             request.auth.token.email in ["muh_balhester@hotmail.com", "murilobalhester@usp.br"];
+      return isAuthenticated() && (
+        request.auth.token.email in ["muh_balhester@hotmail.com", "murilobalhester@usp.br"] ||
+        exists(/databases/$(database)/documents/authorized_users/$(request.auth.token.email))
+      );
     }
 
     function isOwner(userId) {
@@ -53,7 +55,13 @@ service cloud.firestore {
 
     function isAdmin() {
       return isAuthorizedUser() && 
-        (request.auth.token.email == "muh_balhester@hotmail.com" && request.auth.token.email_verified == true);
+        ((request.auth.token.email == "muh_balhester@hotmail.com" || request.auth.token.email == "murilobalhester@usp.br") && request.auth.token.email_verified == true);
+    }
+
+    function isValidAuthorizedUser(data) {
+      return data.email is string && data.email.size() > 0 && data.email.size() <= 200 &&
+             (!('addedBy' in data) || data.addedBy is string) &&
+             data.addedAt is timestamp;
     }
 
     function isValidProject(data) {
@@ -107,12 +115,33 @@ service cloud.firestore {
       allow delete: if isAuthorizedUser();
     }
 
+    match /test_demands/{demandId} {
+      allow read: if isAuthorizedUser();
+      allow create: if isAuthorizedUser() && isValidDemand(request.resource.data);
+      allow update: if isAuthorizedUser() && isValidDemand(request.resource.data) &&
+                      (!('createdAt' in resource.data) || !('createdAt' in request.resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isAuthorizedUser();
+    }
+
     match /metadata/{metaId} {
       allow read: if isAuthorizedUser();
       allow write: if isAuthorizedUser();
     }
 
+    match /test_metadata/{metaId} {
+      allow read: if isAuthorizedUser();
+      allow write: if isAuthorizedUser();
+    }
+
     match /tags/{tagId} {
+      allow read: if isAuthorizedUser();
+      allow create: if isAuthorizedUser() && isValidTag(request.resource.data) && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isAuthorizedUser() && isValidTag(request.resource.data) && 
+                      request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthorizedUser();
+    }
+
+    match /test_tags/{tagId} {
       allow read: if isAuthorizedUser();
       allow create: if isAuthorizedUser() && isValidTag(request.resource.data) && request.resource.data.ownerId == request.auth.uid;
       allow update: if isAuthorizedUser() && isValidTag(request.resource.data) && 
@@ -128,7 +157,23 @@ service cloud.firestore {
       allow delete: if isAuthorizedUser();
     }
 
+    match /test_projects/{projectId} {
+      allow read: if isAuthorizedUser();
+      allow create: if isAuthorizedUser() && isValidProject(request.resource.data) && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isAuthorizedUser() && isValidProject(request.resource.data) && 
+                      request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthorizedUser();
+    }
+
     match /tasks/{taskId} {
+      allow read: if isAuthorizedUser();
+      allow create: if isAuthorizedUser() && isValidTask(request.resource.data) && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isAuthorizedUser() && isValidTask(request.resource.data) && 
+                      request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthorizedUser();
+    }
+
+    match /test_tasks/{taskId} {
       allow read: if isAuthorizedUser();
       allow create: if isAuthorizedUser() && isValidTask(request.resource.data) && request.resource.data.ownerId == request.auth.uid;
       allow update: if isAuthorizedUser() && isValidTask(request.resource.data) && 
@@ -144,6 +189,23 @@ service cloud.firestore {
                       request.resource.data.text.size() > 0 &&
                       request.resource.data.text.size() <= 1000 &&
                       request.resource.data.createdAt is timestamp;
+      allow delete: if isAuthorizedUser();
+    }
+
+    match /test_comments/{commentId} {
+      allow read: if isAuthorizedUser();
+      allow create: if isAuthorizedUser() && 
+                      request.resource.data.userId == request.auth.uid &&
+                      request.resource.data.text is string &&
+                      request.resource.data.text.size() > 0 &&
+                      request.resource.data.text.size() <= 1000 &&
+                      request.resource.data.createdAt is timestamp;
+      allow delete: if isAuthorizedUser();
+    }
+
+    match /authorized_users/{email} {
+      allow read: if isAuthorizedUser();
+      allow create, update: if isAuthorizedUser() && isValidAuthorizedUser(request.resource.data);
       allow delete: if isAuthorizedUser();
     }
 

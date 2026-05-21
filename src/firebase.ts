@@ -1,4 +1,6 @@
+import { useState, useEffect } from 'react';
 import { initializeApp } from 'firebase/app';
+
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import { getFirestore, collection, doc, onSnapshot, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, query, where, orderBy, Timestamp } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
@@ -61,3 +63,42 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
 
 export const login = () => signInWithPopup(auth, googleProvider);
 export const logout = () => signOut(auth);
+
+// Setores de Banco de Dados: Produção e Teste
+let activeDbEnv: 'production' | 'test' = (localStorage.getItem('db_env') as any) || 'production';
+
+export function getActiveDbEnv(): 'production' | 'test' {
+  return activeDbEnv;
+}
+
+export function setActiveDbEnv(env: 'production' | 'test') {
+  activeDbEnv = env;
+  localStorage.setItem('db_env', env);
+  window.dispatchEvent(new Event('db-env-changed'));
+}
+
+export function getColName(baseName: string): string {
+  if (baseName === 'authorized_users') {
+    return 'authorized_users';
+  }
+  if (activeDbEnv === 'test') {
+    return `test_${baseName}`;
+  }
+  return baseName;
+}
+
+export function useDbEnv(): 'production' | 'test' {
+  const [env, setEnv] = useState<'production' | 'test'>(getActiveDbEnv());
+
+  useEffect(() => {
+    const handleEnvChanged = () => {
+      setEnv(getActiveDbEnv());
+    };
+    window.addEventListener('db-env-changed', handleEnvChanged);
+    return () => {
+      window.removeEventListener('db-env-changed', handleEnvChanged);
+    };
+  }, []);
+
+  return env;
+}

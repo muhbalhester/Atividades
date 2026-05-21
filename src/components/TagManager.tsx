@@ -29,7 +29,7 @@ const COLORS = [
   '#1c7ed6', '#0ca678', '#f59f00', '#e03131', '#ae3ec9', '#6741d9',
   '#e8590c', '#2f9e44', '#0b7285', '#c2255e', '#212529', '#f8f9fa'
 ];
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 import { 
   collection, 
   query, 
@@ -50,6 +50,7 @@ interface TagManagerProps {
 }
 
 export default function TagManager({ user }: TagManagerProps) {
+  const env = useDbEnv();
   const [tags, setTags] = useState<Tag[]>([]);
   const [modalOpened, setModalOpened] = useState(false);
   const [editingTag, setEditingTag] = useState<Tag | null>(null);
@@ -62,7 +63,7 @@ export default function TagManager({ user }: TagManagerProps) {
 
   useEffect(() => {
     const q = query(
-      collection(db, 'tags'),
+      collection(db, getColName('tags')),
       orderBy('createdAt', 'desc')
     );
 
@@ -71,16 +72,16 @@ export default function TagManager({ user }: TagManagerProps) {
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'tags'));
 
     return unsubscribe;
-  }, [user]);
+  }, [user, env]);
 
   const handleSubmit = async () => {
     if (!name || !color) return;
 
     try {
       if (editingTag) {
-        await updateDoc(doc(db, 'tags', editingTag.id), { name, color, type });
+        await updateDoc(doc(db, getColName('tags'), editingTag.id), { name, color, type });
       } else {
-        await addDoc(collection(db, 'tags'), {
+        await addDoc(collection(db, getColName('tags')), {
           name,
           color,
           type,
@@ -96,7 +97,7 @@ export default function TagManager({ user }: TagManagerProps) {
 
   const handleDelete = async (id: string) => {
     try {
-      await deleteDoc(doc(db, 'tags', id));
+      await deleteDoc(doc(db, getColName('tags'), id));
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `tags/${id}`);
     }

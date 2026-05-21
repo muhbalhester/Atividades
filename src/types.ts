@@ -19,6 +19,8 @@ export interface Project {
   description: string;
   priority: Priority;
   demandIds?: string[];
+  googleDriveUrl?: string | null;
+  seiProcessUrl?: string | null;
   ownerId: string;
   createdAt: Timestamp;
 }
@@ -71,6 +73,10 @@ export interface Demand {
   etp?: string | null;
   arp?: string | null;
   trp?: string | null;
+  observations?: string | null;
+  googleDriveUrl?: string | null;
+  seiProcessUrl?: string | null;
+  purchases?: string[] | null;
   createdAt: Timestamp;
   updatedAt?: Timestamp | null;
 }

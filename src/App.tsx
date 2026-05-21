@@ -21,7 +21,9 @@ import {
   TextInput,
   createTheme,
   Switch,
-  Textarea
+  Textarea,
+  Popover,
+  Modal
 } from '@mantine/core';
 import { 
   IconSun, 
@@ -44,7 +46,10 @@ import {
   IconCalendar,
   IconCheck,
   IconX,
-  IconClipboardList
+  IconClipboardList,
+  IconExternalLink,
+  IconBug,
+  IconUsers
 } from '@tabler/icons-react';
 import { getContrastColor } from './utils';
 import { 
@@ -53,7 +58,11 @@ import {
   login, 
   logout, 
   handleFirestoreError, 
-  OperationType 
+  OperationType,
+  getColName,
+  useDbEnv,
+  getActiveDbEnv,
+  setActiveDbEnv
 } from './firebase';
 import { 
   onAuthStateChanged, 
@@ -67,11 +76,13 @@ import {
   addDoc, 
   updateDoc, 
   deleteDoc, 
+  setDoc,
   doc, 
   Timestamp, 
   orderBy,
   deleteField,
-  writeBatch
+  writeBatch,
+  getDocs
 } from 'firebase/firestore';
 import { Project, Task, Tag, GanttTask, ProjectComment } from './types';
 import CustomTimeline from './components/CustomTimeline';
@@ -91,7 +102,6 @@ dayjs.locale('pt-br');
 const ALLOWED_EMAILS = [
   'muh_balhester@hotmail.com',
   'murilobalhester@usp.br',
-  // Adicione outros e-mails autorizados aqui
 ];
 
 const theme = createTheme({
@@ -108,6 +118,7 @@ export default function App() {
 }
 
 function MainContent() {
+  const env = useDbEnv();
   const { colorScheme, toggleColorScheme } = useMantineColorScheme();
   const [user, setUser] = useState<User | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
@@ -117,18 +128,38 @@ function MainContent() {
   const [allComments, setAllComments] = useState<ProjectComment[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [projectSearch, setProjectSearch] = useState('');
-  const [activeView, setActiveView] = useState<'projects' | 'tags' | 'dashboard' | 'daily' | 'demands'>('dashboard');
+  const [activeView, setActiveView] = useState<'projects' | 'tags' | 'dashboard' | 'daily' | 'demands' | 'users'>('dashboard');
   const [showCompleted, setShowCompleted] = useState(true);
   const [timelineTargetDate, setTimelineTargetDate] = useState<Date | null>(null);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [isEditingDescription, setIsEditingDescription] = useState(false);
   const [tempDescription, setTempDescription] = useState('');
+  const [editingProjectDrive, setEditingProjectDrive] = useState(false);
+  const [projectDriveDraft, setProjectDriveDraft] = useState('');
+  const [editingProjectSei, setEditingProjectSei] = useState(false);
+  const [projectSeiDraft, setProjectSeiDraft] = useState('');
   const [expandedSection, setExpandedSection] = useState<'tasks' | 'comments'>('tasks');
   const [loading, setLoading] = useState(true);
+  const [resetModalOpened, setResetModalOpened] = useState(false);
+
+  // User management states
+  const [authorizedUsers, setAuthorizedUsers] = useState<{ id: string; email: string; addedBy?: string; addedAt?: any }[]>([]);
+  const [isDynamicAuthorized, setIsDynamicAuthorized] = useState<boolean | null>(null);
+  const [newUserEmail, setNewUserEmail] = useState('');
+  const [addingUser, setAddingUser] = useState(false);
+  const [userAddError, setUserAddError] = useState('');
 
   const isAuthorized = useMemo(() => {
     if (!user) return false;
-    return ALLOWED_EMAILS.includes(user.email || '');
+    const email = (user.email || '').toLowerCase();
+    if (ALLOWED_EMAILS.map(e => e.toLowerCase()).includes(email)) return true;
+    return !!isDynamicAuthorized;
+  }, [user, isDynamicAuthorized]);
+
+  const isDebugAuthorized = useMemo(() => {
+    if (!user) return false;
+    const email = (user.email || '').toLowerCase();
+    return email === 'muh_balhester@hotmail.com' || email === 'murilobalhester@usp.br';
   }, [user]);
 
   // Modals state
@@ -142,6 +173,10 @@ function MainContent() {
   useEffect(() => {
     setIsEditingDescription(false);
     setTempDescription('');
+    setEditingProjectDrive(false);
+    setProjectDriveDraft('');
+    setEditingProjectSei(false);
+    setProjectSeiDraft('');
   }, [selectedProjectId, activeView]);
 
   useEffect(() => {
@@ -152,6 +187,8 @@ function MainContent() {
         setProjects([]);
         setTasks([]);
         setAllComments([]);
+        setAuthorizedUsers([]);
+        setIsDynamicAuthorized(null);
         setLoading(false);
       }
     });
@@ -159,11 +196,42 @@ function MainContent() {
   }, []);
 
   useEffect(() => {
+    if (!user) {
+      setIsDynamicAuthorized(null);
+      setAuthorizedUsers([]);
+      return;
+    }
+    const email = (user.email || '').toLowerCase();
+    
+    if (ALLOWED_EMAILS.map(e => e.toLowerCase()).includes(email)) {
+      setIsDynamicAuthorized(true);
+    }
+
+    const unsubscribe = onSnapshot(collection(db, 'authorized_users'), (snapshot) => {
+      const list = snapshot.docs.map(d => ({
+        id: d.id,
+        email: d.data().email || d.id,
+        addedBy: d.data().addedBy,
+        addedAt: d.data().addedAt
+      })) as any[];
+      setAuthorizedUsers(list);
+      setIsDynamicAuthorized(true);
+    }, (err) => {
+      console.log('Skipping authorized users fetch (non-authorized user or error):', err);
+      if (!ALLOWED_EMAILS.map(e => e.toLowerCase()).includes(email)) {
+        setIsDynamicAuthorized(false);
+      }
+    });
+
+    return () => unsubscribe();
+  }, [user]);
+
+  useEffect(() => {
     if (!user || !isAuthorized) return;
 
     setLoading(true);
     const projectsQuery = query(
-      collection(db, 'projects'),
+      collection(db, getColName('projects')),
       orderBy('createdAt', 'desc')
     );
 
@@ -177,7 +245,7 @@ function MainContent() {
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'projects'));
 
     const tasksQuery = query(
-      collection(db, 'tasks'),
+      collection(db, getColName('tasks')),
       orderBy('startDate', 'asc')
     );
 
@@ -187,7 +255,7 @@ function MainContent() {
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'tasks'));
 
     const tagsQuery = query(
-      collection(db, 'tags'),
+      collection(db, getColName('tags')),
       orderBy('createdAt', 'desc')
     );
 
@@ -196,7 +264,7 @@ function MainContent() {
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'tags'));
 
     const commentsQuery = query(
-      collection(db, 'comments'),
+      collection(db, getColName('comments')),
       orderBy('createdAt', 'desc')
     );
 
@@ -211,7 +279,7 @@ function MainContent() {
       unsubscribeTags();
       unsubscribeComments();
     };
-  }, [user]);
+  }, [user, isAuthorized, env]);
 
   const filteredProjects = useMemo(() => {
     return projects.filter(p => p.name.toLowerCase().includes(projectSearch.toLowerCase()));
@@ -241,7 +309,7 @@ function MainContent() {
   const handleAddProject = async (data: Partial<Project>) => {
     if (!user) return;
     try {
-      const docRef = await addDoc(collection(db, 'projects'), {
+      const docRef = await addDoc(collection(db, getColName('projects')), {
         ...data,
         ownerId: user.uid,
         createdAt: Timestamp.now()
@@ -251,7 +319,7 @@ function MainContent() {
       if (data.demandIds && data.demandIds.length > 0) {
         const batch = writeBatch(db);
         for (const demandId of data.demandIds) {
-          const demandRef = doc(db, 'demands', demandId.replace(/\//g, '_'));
+          const demandRef = doc(db, getColName('demands'), demandId.replace(/\//g, '_'));
           batch.update(demandRef, { projectId: docRef.id });
         }
         await batch.commit();
@@ -266,7 +334,7 @@ function MainContent() {
     if (!projectId) return;
     try {
       const oldProject = projects.find(p => p.id === projectId);
-      await updateDoc(doc(db, 'projects', projectId), data);
+      await updateDoc(doc(db, getColName('projects'), projectId), data);
 
       // Status change logic for demands if demandIds changed
       if (data.demandIds !== undefined && oldProject) {
@@ -278,14 +346,14 @@ function MainContent() {
         // Demands removed from project
         const removedIds = oldDemandIds.filter(id => !newDemandIds.includes(id));
         for (const id of removedIds) {
-          const demandRef = doc(db, 'demands', id.replace(/\//g, '_'));
+          const demandRef = doc(db, getColName('demands'), id.replace(/\//g, '_'));
           batch.update(demandRef, { projectId: deleteField() });
         }
 
         // Demands added to project
         const addedIds = newDemandIds.filter(id => !oldDemandIds.includes(id));
         for (const id of addedIds) {
-          const demandRef = doc(db, 'demands', id.replace(/\//g, '_'));
+          const demandRef = doc(db, getColName('demands'), id.replace(/\//g, '_'));
           batch.update(demandRef, { projectId: projectId });
         }
 
@@ -300,17 +368,88 @@ function MainContent() {
 
   const handleDeleteProject = async (id: string) => {
     try {
-      await deleteDoc(doc(db, 'projects', id));
+      await deleteDoc(doc(db, getColName('projects'), id));
       if (selectedProjectId === id) setSelectedProjectId(null);
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `projects/${id}`);
     }
   };
 
+  const handleResetAllData = async () => {
+    try {
+      setLoading(true);
+      const collectionsToClear = ['demands', 'projects', 'tasks', 'tags', 'comments'].map(getColName);
+      
+      for (const colName of collectionsToClear) {
+        const querySnapshot = await getDocs(collection(db, colName));
+        const chunks: any[] = [];
+        let curBatch = writeBatch(db);
+        let count = 0;
+        
+        for (const docSnap of querySnapshot.docs) {
+          curBatch.delete(docSnap.ref);
+          count++;
+          if (count === 500) {
+            chunks.push(curBatch);
+            curBatch = writeBatch(db);
+            count = 0;
+          }
+        }
+        if (count > 0) {
+          chunks.push(curBatch);
+        }
+        
+        for (const batch of chunks) {
+          await batch.commit();
+        }
+      }
+      
+      setSelectedProjectId(null);
+      setResetModalOpened(false);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, 'all_collections');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAddAuthorizedUser = async () => {
+    if (!newUserEmail.trim() || !user) return;
+    const cleanEmail = newUserEmail.toLowerCase().trim();
+    
+    if (!cleanEmail.includes('@') || cleanEmail.length < 5) {
+      setUserAddError('Por favor, informe um endereço de e-mail válido.');
+      return;
+    }
+
+    setAddingUser(true);
+    setUserAddError('');
+    try {
+      await setDoc(doc(db, 'authorized_users', cleanEmail), {
+        email: cleanEmail,
+        addedBy: user.email || user.uid,
+        addedAt: Timestamp.now()
+      });
+      setNewUserEmail('');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `authorized_users/${cleanEmail}`);
+    } finally {
+      setAddingUser(false);
+    }
+  };
+
+  const handleRemoveAuthorizedUser = async (emailId: string) => {
+    try {
+      await deleteDoc(doc(db, 'authorized_users', emailId));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `authorized_users/${emailId}`);
+    }
+  };
+
   const handleAddTask = async (data: Partial<Task>) => {
     if (!user) return;
     try {
-      await addDoc(collection(db, 'tasks'), {
+      await addDoc(collection(db, getColName('tasks')), {
         ...data,
         ownerId: user.uid,
         createdAt: Timestamp.now()
@@ -331,7 +470,7 @@ function MainContent() {
         const oldTask = tasks.find(t => t.id === taskId);
         if (oldTask && oldTask.progress !== updateData.progress) {
           const isNowCompleted = updateData.progress === 100;
-          await addDoc(collection(db, 'comments'), {
+          await addDoc(collection(db, getColName('comments')), {
             projectId: oldTask.projectId,
             text: `Tarefa "${oldTask.title}" marcada como ${isNowCompleted ? 'CONCLUÍDA' : 'PENDENTE'}.`,
             userId: user?.uid,
@@ -342,7 +481,7 @@ function MainContent() {
         }
       }
 
-      await updateDoc(doc(db, 'tasks', taskId), updateData);
+      await updateDoc(doc(db, getColName('tasks'), taskId), updateData);
       setEditingTask(null);
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `tasks/${taskId}`);
@@ -351,7 +490,7 @@ function MainContent() {
 
   const handleDeleteTask = async (id: string) => {
     try {
-      await deleteDoc(doc(db, 'tasks', id));
+      await deleteDoc(doc(db, getColName('tasks'), id));
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `tasks/${id}`);
     }
@@ -412,8 +551,82 @@ function MainContent() {
           <Group>
             <IconTimeline size={28} color="#228be6" />
             <Title order={3}>Atividades</Title>
+            {env === 'test' && (
+              <Badge 
+                color="red" 
+                variant="filled" 
+                size="lg" 
+                radius="sm"
+                px="md"
+                style={{
+                  fontWeight: 900,
+                  fontSize: '11px',
+                  boxShadow: '0 0 12px #e03131',
+                  border: '1px solid #ffc9c9',
+                  animation: 'pulse 2s infinite'
+                }}
+              >
+                TESTE ATIVO (DATABASE ISOLADA)
+              </Badge>
+            )}
           </Group>
-          <Group>
+          <Group gap="xs">
+            {isDebugAuthorized && (
+              <Popover width={280} position="bottom-end" withArrow shadow="md">
+                <Popover.Target>
+                  <ActionIcon variant="outline" color="red" title="Opções de depuração">
+                    <IconBug size={18} />
+                  </ActionIcon>
+                </Popover.Target>
+                <Popover.Dropdown p="xs">
+                  <Stack gap="xs">
+                    <Text size="xs" fw={700} c="red" ta="center">CONTEÚDO DE DEPURAÇÃO</Text>
+                    <Divider />
+                    
+                    <Box py={4}>
+                      <Switch
+                        label={
+                          <Box>
+                            <Text size="xs" fw={600}>Ambiente de Banco de Dados</Text>
+                            <Text size="10px" c="dimmed">
+                              Ativo: {env === 'test' ? 'TESTE (Isolado)' : 'PRODUÇÃO'}
+                            </Text>
+                          </Box>
+                        }
+                        checked={env === 'test'}
+                        onChange={(event) => setActiveDbEnv(event.currentTarget.checked ? 'test' : 'production')}
+                        color="red"
+                        size="md"
+                      />
+                    </Box>
+                    
+                    <Divider />
+
+                    <Button 
+                      variant="light"
+                      color="blue"
+                      size="xs" 
+                      radius={0}
+                      leftSection={<IconUsers size={14} />}
+                      onClick={() => {
+                        setActiveView('users');
+                        setSelectedProjectId(null);
+                      }}
+                    >
+                      Gerenciar Usuários
+                    </Button>
+                    <Button 
+                      color="red" 
+                      size="xs" 
+                      radius={0}
+                      onClick={() => setResetModalOpened(true)}
+                    >
+                      Reiniciar Dados do App
+                    </Button>
+                  </Stack>
+                </Popover.Dropdown>
+              </Popover>
+            )}
             <ActionIcon variant="outline" color={colorScheme === 'dark' ? 'yellow' : 'blue'} onClick={() => toggleColorScheme()} title="Toggle color scheme">
               {colorScheme === 'dark' ? <IconSun size={18} /> : <IconMoonStars size={18} />}
             </ActionIcon>
@@ -449,7 +662,10 @@ function MainContent() {
               label="Gestor de Demandas"
               leftSection={<IconClipboardList size={18} />}
               active={activeView === 'demands'}
-              onClick={() => setActiveView('demands')}
+              onClick={() => {
+                setActiveView('demands');
+                setSelectedProjectId(null);
+              }}
               radius={0}
             />
           </Stack>
@@ -557,6 +773,93 @@ function MainContent() {
               comments={allComments}
               tags={tags}
             />
+          </Box>
+        ) : activeView === 'users' ? (
+          <Box style={{ flex: 1, overflow: 'auto' }} p="md">
+            <Paper shadow="sm" withBorder p="lg" radius={0} style={{ maxWidth: '800px', margin: '20px auto' }}>
+              <Title order={2} mb="xs">Usuários Autorizados</Title>
+              <Text size="sm" c="dimmed" mb="lg">
+                Gerencie quem pode acessar e alterar as informações deste aplicativo. Os novos usuários receberão acesso total para criar e editar tarefas, projetos e demandas ao fazer login com o Google.
+              </Text>
+
+              <Divider my="md" />
+
+              <Stack gap="xs" mb="xl">
+                <Text fw={600} size="sm">Autorizar Novo Usuário (por E-mail):</Text>
+                <Group align="flex-end" gap="xs">
+                  <TextInput
+                    placeholder="exemplo@organizacao.com"
+                    value={newUserEmail}
+                    onChange={(e) => {
+                      setNewUserEmail(e.currentTarget.value);
+                      setUserAddError('');
+                    }}
+                    error={userAddError}
+                    radius={0}
+                    style={{ flex: 1 }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        handleAddAuthorizedUser();
+                      }
+                    }}
+                  />
+                  <Button 
+                    leftSection={<IconPlus size={16} />} 
+                    onClick={handleAddAuthorizedUser} 
+                    loading={addingUser}
+                    radius={0}
+                  >
+                    Autorizar
+                  </Button>
+                </Group>
+              </Stack>
+
+              <Title order={4} mb="xs">Lista de Acesso</Title>
+              
+              <Stack gap="xs" style={{ maxHeight: '400px', overflowY: 'auto' }}>
+                <Divider />
+                {/* Fixed administrators */}
+                {ALLOWED_EMAILS.map((adminEmail) => (
+                  <Paper key={adminEmail} p="xs" withBorder radius={0} bg={colorScheme === 'dark' ? 'dark.8' : 'gray.0'}>
+                    <Group justify="space-between">
+                      <Box>
+                        <Text fw={600} size="sm">{adminEmail}</Text>
+                        <Text size="xs" c="dimmed">Administrador Permanente</Text>
+                      </Box>
+                      <Badge color="blue" radius={0}>Admin</Badge>
+                    </Group>
+                  </Paper>
+                ))}
+
+                {/* Firestore authorized users */}
+                {authorizedUsers.filter(item => !ALLOWED_EMAILS.includes(item.email)).map((item) => (
+                  <Paper key={item.id} p="xs" withBorder radius={0}>
+                    <Group justify="space-between">
+                      <Box>
+                        <Text fw={600} size="sm">{item.email}</Text>
+                        <Text size="xs" c="dimmed">
+                          Adicionado em {item.addedAt ? dayjs(item.addedAt.toDate()).format('DD/MM/YYYY HH:mm') : '-'} {item.addedBy ? `por ${item.addedBy}` : ''}
+                        </Text>
+                      </Box>
+                      <ActionIcon 
+                        variant="subtle" 
+                        color="red" 
+                        onClick={() => handleRemoveAuthorizedUser(item.id)}
+                        title="Remover autorização"
+                      >
+                        <IconTrash size={16} />
+                      </ActionIcon>
+                    </Group>
+                  </Paper>
+                ))}
+
+                {authorizedUsers.filter(item => !ALLOWED_EMAILS.includes(item.email)).length === 0 && (
+                  <Text size="sm" c="dimmed" ta="center" py="lg" fs="italic">
+                    Nenhum outro usuário adicionado dinamicamente.
+                  </Text>
+                )}
+              </Stack>
+            </Paper>
           </Box>
         ) : selectedProjectId ? (
           <Stack gap="md" style={{ flex: 1, overflow: 'hidden' }} p="md">
@@ -681,6 +984,161 @@ function MainContent() {
                               <Divider my={8} />
                             </Box>
                           )}
+
+                          {/* Document and Process Links */}
+                          <Group gap="xl" mb="md" align="flex-start" style={{ width: '100%' }}>
+                            <Stack gap={2} style={{ minWidth: '220px', flex: 1 }}>
+                              <Text size="xs" c="dimmed" fw={700}>PASTA GOOGLE DRIVE</Text>
+                              {editingProjectDrive ? (
+                                <Group gap="xs" wrap="nowrap" align="center" style={{ width: '100%' }}>
+                                  <TextInput
+                                    size="xs"
+                                    placeholder="Link da pasta no Google Drive"
+                                    value={projectDriveDraft}
+                                    onChange={(e) => setProjectDriveDraft(e.currentTarget.value)}
+                                    radius={0}
+                                    style={{ flex: 1 }}
+                                  />
+                                  <ActionIcon 
+                                    size="sm" 
+                                    color="green" 
+                                    variant="filled" 
+                                    radius={0}
+                                    onClick={async () => {
+                                      await handleUpdateProject({ googleDriveUrl: projectDriveDraft || null }, selectedProjectId!);
+                                      setEditingProjectDrive(false);
+                                    }}
+                                  >
+                                    <IconCheck size={14} />
+                                  </ActionIcon>
+                                  <ActionIcon 
+                                    size="sm" 
+                                    color="red" 
+                                    variant="subtle" 
+                                    radius={0}
+                                    onClick={() => setEditingProjectDrive(false)}
+                                  >
+                                    <IconX size={14} />
+                                  </ActionIcon>
+                                </Group>
+                              ) : (
+                                <Group gap="xs" wrap="nowrap" align="center">
+                                  {projects.find(p => p.id === selectedProjectId)?.googleDriveUrl ? (
+                                    <Text 
+                                      size="sm" 
+                                      component="a" 
+                                      href={projects.find(p => p.id === selectedProjectId)?.googleDriveUrl || '#'} 
+                                      target="_blank" 
+                                      rel="noreferrer noopener" 
+                                      c="blue"
+                                      style={{ 
+                                        textDecoration: 'underline', 
+                                        display: 'inline-flex', 
+                                        alignItems: 'center', 
+                                        gap: '4px',
+                                        wordBreak: 'break-all'
+                                      }}
+                                    >
+                                      Acessar Pasta <IconExternalLink size={12} />
+                                    </Text>
+                                  ) : (
+                                    <Text size="sm" c="dimmed" fs="italic">Não informado</Text>
+                                  )}
+                                  <ActionIcon 
+                                    size="xs" 
+                                    variant="subtle" 
+                                    color="blue" 
+                                    radius={0}
+                                    onClick={() => {
+                                      const p = projects.find(proj => proj.id === selectedProjectId);
+                                      setProjectDriveDraft(p?.googleDriveUrl || '');
+                                      setEditingProjectDrive(true);
+                                    }}
+                                  >
+                                    <IconEdit size={12} />
+                                  </ActionIcon>
+                                </Group>
+                              )}
+                            </Stack>
+
+                            <Stack gap={2} style={{ minWidth: '220px', flex: 1 }}>
+                              <Text size="xs" c="dimmed" fw={700}>PROCESSO SEI</Text>
+                              {editingProjectSei ? (
+                                <Group gap="xs" wrap="nowrap" align="center" style={{ width: '100%' }}>
+                                  <TextInput
+                                    size="xs"
+                                    placeholder="Link do processo no SEI"
+                                    value={projectSeiDraft}
+                                    onChange={(e) => setProjectSeiDraft(e.currentTarget.value)}
+                                    radius={0}
+                                    style={{ flex: 1 }}
+                                  />
+                                  <ActionIcon 
+                                    size="sm" 
+                                    color="green" 
+                                    variant="filled" 
+                                    radius={0}
+                                    onClick={async () => {
+                                      await handleUpdateProject({ seiProcessUrl: projectSeiDraft || null }, selectedProjectId!);
+                                      setEditingProjectSei(false);
+                                    }}
+                                  >
+                                    <IconCheck size={14} />
+                                  </ActionIcon>
+                                  <ActionIcon 
+                                    size="sm" 
+                                    color="red" 
+                                    variant="subtle" 
+                                    radius={0}
+                                    onClick={() => setEditingProjectSei(false)}
+                                  >
+                                    <IconX size={14} />
+                                  </ActionIcon>
+                                </Group>
+                              ) : (
+                                <Group gap="xs" wrap="nowrap" align="center">
+                                  {projects.find(p => p.id === selectedProjectId)?.seiProcessUrl ? (
+                                    <Text 
+                                      size="sm" 
+                                      component="a" 
+                                      href={projects.find(p => p.id === selectedProjectId)?.seiProcessUrl || '#'} 
+                                      target="_blank" 
+                                      rel="noreferrer noopener" 
+                                      c="blue"
+                                      style={{ 
+                                        textDecoration: 'underline', 
+                                        display: 'inline-flex', 
+                                        alignItems: 'center', 
+                                        gap: '4px',
+                                        wordBreak: 'break-all'
+                                      }}
+                                    >
+                                      Acessar Processo <IconExternalLink size={12} />
+                                    </Text>
+                                  ) : (
+                                    <Text size="sm" c="dimmed" fs="italic">Não informado</Text>
+                                  )}
+                                  <ActionIcon 
+                                    size="xs" 
+                                    variant="subtle" 
+                                    color="blue" 
+                                    radius={0}
+                                    onClick={() => {
+                                      const p = projects.find(proj => proj.id === selectedProjectId);
+                                      setProjectSeiDraft(p?.seiProcessUrl || '');
+                                      setEditingProjectSei(true);
+                                    }}
+                                  >
+                                    <IconEdit size={12} />
+                                  </ActionIcon>
+                                </Group>
+                              )}
+                            </Stack>
+                          </Group>
+
+                          <Divider my="sm" />
+
+                          <Text size="xs" c="dimmed" fw={700} mb={4}>DESCRIÇÃO</Text>
                           <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
                             {projects.find(p => p.id === selectedProjectId)?.description || 'Sem descrição definida.'}
                           </Text>
@@ -888,6 +1346,33 @@ function MainContent() {
           initialTask={editingTask}
           userId={user.uid}
         />
+
+        {/* Debug Data Reset Confirmation Modal */}
+        <Modal
+          opened={resetModalOpened}
+          onClose={() => setResetModalOpened(false)}
+          title={<Text fw={700} c="red">Aviso de Segurança: Apagar todos os dados</Text>}
+          radius={0}
+          size="md"
+          centered
+        >
+          <Stack gap="md">
+            <Text size="sm">
+              Você está prestes a <strong>APAGAR TODOS OS DADOS</strong> do aplicativo de forma permanente.
+            </Text>
+            <Text size="sm" c="dimmed">
+              Esta ação removerá todos os registros de: Projetos, Demandas, Atividades/Tarefas, Comentários e Etiquetas. Esta operação não pode ser desfeita.
+            </Text>
+            <Group justify="flex-end" gap="sm">
+              <Button variant="default" onClick={() => setResetModalOpened(false)} radius={0}>
+                Cancelar
+              </Button>
+              <Button color="red" onClick={handleResetAllData} radius={0}>
+                Sim, Apagar Tudo
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
       </AppShell.Main>
     </AppShell>
   );

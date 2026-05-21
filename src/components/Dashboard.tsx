@@ -33,7 +33,7 @@ import {
 } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { Project, Task, Tag, ProjectComment } from '../types';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { getContrastColor } from '../utils';
 
@@ -49,6 +49,7 @@ interface DashboardProps {
 const BASE_ROW_HEIGHT = 60;
 
 export default function Dashboard({ projects, tasks, comments, onTaskClick, onProjectClick, userId }: DashboardProps) {
+  const env = useDbEnv();
   const { colorScheme } = useMantineColorScheme();
   const [viewMode, setViewMode] = useState<'process' | 'tag'>('process');
   const [centerDate, setCenterDate] = useState(dayjs().startOf('day'));
@@ -71,13 +72,13 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
   useEffect(() => {
     if (!userId) return;
     const q = query(
-      collection(db, 'tags')
+      collection(db, getColName('tags'))
     );
     const unsubscribe = onSnapshot(q, (snapshot) => {
       setAvailableTags(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Tag)));
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'tags'));
     return unsubscribe;
-  }, [userId]);
+  }, [userId, env]);
 
   const { days, windowStart, windowEnd } = useMemo(() => {
     const half = Math.floor(columnCount / 2);
