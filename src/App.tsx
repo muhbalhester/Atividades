@@ -49,7 +49,8 @@ import {
   IconClipboardList,
   IconExternalLink,
   IconBug,
-  IconUsers
+  IconUsers,
+  IconTable
 } from '@tabler/icons-react';
 import { getContrastColor } from './utils';
 import { 
@@ -84,7 +85,7 @@ import {
   writeBatch,
   getDocs
 } from 'firebase/firestore';
-import { Project, Task, Tag, GanttTask, ProjectComment } from './types';
+import { Project, Task, Tag, GanttTask, ProjectComment, Demand } from './types';
 import CustomTimeline from './components/CustomTimeline';
 import Comments from './components/Comments';
 import ProjectForm from './components/ProjectForm';
@@ -94,6 +95,7 @@ import Dashboard from './components/Dashboard';
 import DailyView from './components/DailyView';
 import DemandManager from './components/DemandManager';
 import DemandSelectorModal from './components/DemandSelectorModal';
+import ConsolidatedView from './components/ConsolidatedView';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
 
@@ -126,9 +128,10 @@ function MainContent() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
   const [allComments, setAllComments] = useState<ProjectComment[]>([]);
+  const [demands, setDemands] = useState<Demand[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [projectSearch, setProjectSearch] = useState('');
-  const [activeView, setActiveView] = useState<'projects' | 'tags' | 'dashboard' | 'daily' | 'demands' | 'users'>('dashboard');
+  const [activeView, setActiveView] = useState<'projects' | 'tags' | 'dashboard' | 'daily' | 'demands' | 'users' | 'consolidated'>('dashboard');
   const [showCompleted, setShowCompleted] = useState(true);
   const [timelineTargetDate, setTimelineTargetDate] = useState<Date | null>(null);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
@@ -273,11 +276,21 @@ function MainContent() {
       setAllComments(comms);
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'comments'));
 
+    const demandsQuery = query(
+      collection(db, getColName('demands')),
+      orderBy('registrationDate', 'desc')
+    );
+
+    const unsubscribeDemands = onSnapshot(demandsQuery, (snapshot) => {
+      setDemands(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Demand)));
+    }, (err) => handleFirestoreError(err, OperationType.LIST, 'demands'));
+
     return () => {
       unsubscribeProjects();
       unsubscribeTasks();
       unsubscribeTags();
       unsubscribeComments();
+      unsubscribeDemands();
     };
   }, [user, isAuthorized, env]);
 
@@ -668,6 +681,16 @@ function MainContent() {
               }}
               radius={0}
             />
+            <NavLink
+              label="Visão Consolidada"
+              leftSection={<IconTable size={18} />}
+              active={activeView === 'consolidated'}
+              onClick={() => {
+                setActiveView('consolidated');
+                setSelectedProjectId(null);
+              }}
+              radius={0}
+            />
           </Stack>
           <Divider my="sm" />
         </AppShell.Section>
@@ -772,6 +795,20 @@ function MainContent() {
               projects={projects} 
               comments={allComments}
               tags={tags}
+            />
+          </Box>
+        ) : activeView === 'consolidated' ? (
+          <Box style={{ flex: 1, overflow: 'hidden' }} p="md">
+            <ConsolidatedView
+              projects={projects}
+              demands={demands}
+              tasks={tasks}
+              comments={allComments}
+              tags={tags}
+              onOpenProject={(projectId) => {
+                setSelectedProjectId(projectId);
+                setActiveView('projects');
+              }}
             />
           </Box>
         ) : activeView === 'users' ? (
