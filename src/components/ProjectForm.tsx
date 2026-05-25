@@ -79,7 +79,7 @@ export default function ProjectForm({ opened, onClose, onSubmit, initialProject 
   const selectData = [
     ...demandIds.map(id => ({ value: id, label: id })),
     ...foundDemands
-      .filter(d => !demandIds.includes(d.id))
+      .filter(d => !demandIds.includes(d.id) && !d.archived)
       .map(d => ({ 
         value: d.id, 
         label: `${d.id} - ${d.requester}${d.projectId ? ' (OCUPADA)' : ''}`,

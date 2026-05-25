@@ -77,6 +77,7 @@ export interface Demand {
   googleDriveUrl?: string | null;
   seiProcessUrl?: string | null;
   purchases?: string[] | null;
+  archived?: boolean | null;
   createdAt: Timestamp;
   updatedAt?: Timestamp | null;
 }

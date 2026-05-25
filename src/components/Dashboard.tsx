@@ -197,7 +197,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
       {/* Main Content Area with Sidebar */}
       <Group align="stretch" style={{ flex: 1, overflow: 'hidden' }} wrap="nowrap" gap="md">
         {/* Timeline Grid (3/4) */}
-        <Box style={{ flex: 3, display: 'flex', flexDirection: 'column', overflow: 'hidden' }} component={Paper} withBorder radius={0}>
+        <Paper style={{ flex: 3, display: 'flex', flexDirection: 'column', overflow: 'hidden' }} withBorder radius={0}>
           {/* Scrollable Area containing both Header and Body to ensure alignment */}
           <ScrollArea style={{ flex: 1 }}>
             <Box style={{ position: 'relative', width: '100%' }}>
@@ -407,7 +407,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
             </Box>
           </Box>
         </ScrollArea>
-      </Box>
+      </Paper>
 
         {/* Sidebar (1/4) */}
         <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '16px', overflow: 'hidden' }}>

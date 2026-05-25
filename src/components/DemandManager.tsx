@@ -24,7 +24,7 @@ import {
   SegmentedControl,
   Textarea
 } from '@mantine/core';
-import { IconUpload, IconSearch, IconAlertCircle, IconCheck, IconTrash, IconClipboardList, IconPointFilled, IconClock, IconFilter, IconEdit, IconDeviceFloppy, IconX, IconChevronDown, IconChevronUp, IconNotes, IconExternalLink } from '@tabler/icons-react';
+import { IconUpload, IconSearch, IconAlertCircle, IconCheck, IconTrash, IconClipboardList, IconPointFilled, IconClock, IconFilter, IconEdit, IconDeviceFloppy, IconX, IconChevronDown, IconChevronUp, IconNotes, IconExternalLink, IconArchive, IconArchiveOff } from '@tabler/icons-react';
 import Papa from 'papaparse';
 import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 import { collection, onSnapshot, query, orderBy, doc, Timestamp, deleteDoc, writeBatch, setDoc, updateDoc } from 'firebase/firestore';
@@ -51,6 +51,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
   const [projectAssociationFilter, setProjectAssociationFilter] = useState<string>('all');
   const [purchasesFilter, setPurchasesFilter] = useState<string>('all');
   const [onlyChangedToBuying, setOnlyChangedToBuying] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
   const [deleteModalOpened, setDeleteModalOpened] = useState(false);
   const [demandToDelete, setDemandToDelete] = useState<Demand | null>(null);
@@ -124,10 +125,14 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
     if (!demandToDelete) return;
     try {
       const safeId = demandToDelete.id.replace(/\//g, '_');
-      await deleteDoc(doc(db, getColName('demands'), safeId));
+      const isCurrentlyArchived = !!demandToDelete.archived;
+      await updateDoc(doc(db, getColName('demands'), safeId), {
+        archived: !isCurrentlyArchived,
+        updatedAt: getNowTimestampSP()
+      });
       setDemandToDelete(null);
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `demands/${demandToDelete.id}`);
+      handleFirestoreError(err, OperationType.UPDATE, `demands/${demandToDelete.id}`);
     }
   };
 
@@ -187,7 +192,8 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
           let batch = writeBatch(db);
           let count = 0;
           let newCount = 0;
-          let updatedCount = 0;
+          let updatedActiveCount = 0;
+          let updatedArchivedCount = 0;
 
           // Create index of existing demands for faster lookup
           const existingDemandsMap = new Map<string, Demand>();
@@ -228,6 +234,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
               observations: existingDemand?.observations || null,
               googleDriveUrl: existingDemand?.googleDriveUrl || null,
               seiProcessUrl: existingDemand?.seiProcessUrl || null,
+              archived: existingDemand?.archived || null,
               createdAt: existingDemand?.createdAt || getNowTimestampSP(),
               updatedAt: syncTime
             };
@@ -270,8 +277,15 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
             const demandRef = doc(db, getColName('demands'), safeId);
             batch.set(demandRef, demandData);
             count++;
-            if (isNew) newCount++;
-            else updatedCount++;
+            if (isNew) {
+              newCount++;
+            } else {
+              if (existingDemand?.archived) {
+                updatedArchivedCount++;
+              } else {
+                updatedActiveCount++;
+              }
+            }
 
             if (count % 450 === 0) {
               await batch.commit();
@@ -289,7 +303,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
           await batch.commit();
           setMessage({ 
             type: 'success', 
-            text: `${count} demandas processadas (${newCount} novas, ${updatedCount} atualizadas).` 
+            text: `${count} demandas processadas (${newCount} novas, ${updatedActiveCount} ativas atualizadas, ${updatedArchivedCount} arquivadas atualizadas).` 
           });
         } catch (error: any) {
           console.error("Erro ao processar CSV:", error);
@@ -343,10 +357,13 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
 
           let batch = writeBatch(db);
           let count = 0;
+          let activeCount = 0;
+          let archivedCount = 0;
 
           for (const [safeId, purchaseSet] of Array.from(demandPurchasesMap.entries())) {
             // "Essa leitura não deve incluir demandas novas no aplicativo, nem deve atualizar outros dados das demandas já inclusas."
-            if (existingDemandsMap.has(safeId)) {
+            const existingDemand = existingDemandsMap.get(safeId);
+            if (existingDemand) {
               const purchasesList = Array.from(purchaseSet).sort();
               
               const demandRef = doc(db, getColName('demands'), safeId);
@@ -355,6 +372,11 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                 updatedAt: getNowTimestampSP()
               });
               count++;
+              if (existingDemand.archived) {
+                archivedCount++;
+              } else {
+                activeCount++;
+              }
 
               if (count % 450 === 0) {
                 await batch.commit();
@@ -369,7 +391,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
 
           setMessage({ 
             type: 'success', 
-            text: `Sincronização de compras concluída com sucesso! ${count} demandas existentes foram atualizadas com seus números de compra correspondentes.` 
+            text: `Sincronização de compras concluída com sucesso! ${count} demandas foram atualizadas (sendo ${activeCount} ativas e ${archivedCount} arquivadas) com seus números de compra correspondentes.` 
           });
         } catch (error: any) {
           console.error("Erro ao sincronizar compras:", error);
@@ -386,6 +408,10 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
   };
 
   const filteredDemands = demands.filter(d => {
+    if (!showArchived && d.archived) {
+      return false;
+    }
+
     const matchesSearch = 
       d.id.toLowerCase().includes(search.toLowerCase()) ||
       d.requester.toLowerCase().includes(search.toLowerCase()) ||
@@ -562,6 +588,17 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
             styles={{ label: { fontSize: '11px', fontWeight: 700 } }}
           />
         </Box>
+        <Box style={{ display: 'flex', alignItems: 'center', alignSelf: 'center', height: 36 }}>
+          <Switch
+            label="EXIBIR ARQUIVADAS"
+            checked={showArchived}
+            onChange={(event) => setShowArchived(event.currentTarget.checked)}
+            radius={0}
+            size="sm"
+            color="indigo"
+            styles={{ label: { fontSize: '11px', fontWeight: 700 } }}
+          />
+        </Box>
       </Group>
 
       <Paper withBorder radius={0} style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
@@ -605,6 +642,10 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                           <Divider orientation="vertical" />
                           <Text fw={600} size="sm">{demand.requester}</Text>
                           <Badge size="xs" variant="filled" color="gray" radius={0}>{demand.status}</Badge>
+                          
+                          {demand.archived && (
+                            <Badge size="xs" variant="filled" color="indigo" radius={0} leftSection={<IconArchive size={10} />}>ARQUIVADA</Badge>
+                          )}
                           
                           {isNewInSync && (
                             <Badge size="xs" variant="outline" color="green" radius={0}>NOVO</Badge>
@@ -662,19 +703,21 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                       </Stack>
                       
                       <Group gap={4}>
-                        <ActionIcon 
-                          variant="subtle" 
-                          color="red" 
-                          radius={0}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setIsDeletingAll(false);
-                            setDemandToDelete(demand);
-                            setDeleteModalOpened(true);
-                          }}
-                        >
-                          <IconTrash size={16} />
-                        </ActionIcon>
+                        <Tooltip label={demand.archived ? "Desarquivar demanda" : "Arquivar demanda"}>
+                          <ActionIcon 
+                            variant="subtle" 
+                            color={demand.archived ? "green" : "red"} 
+                            radius={0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setIsDeletingAll(false);
+                              setDemandToDelete(demand);
+                              setDeleteModalOpened(true);
+                            }}
+                          >
+                            {demand.archived ? <IconArchiveOff size={16} /> : <IconTrash size={16} />}
+                          </ActionIcon>
+                        </Tooltip>
                       </Group>
                     </Group>
 
@@ -929,7 +972,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
           setDeleteModalOpened(false);
           setDemandToDelete(null);
         }} 
-        title="Confirmar Exclusão"
+        title={isDeletingAll ? "Confirmar Exclusão" : (demandToDelete?.archived ? "Confirmar Desarquivamento" : "Confirmar Arquivamento")}
         radius={0}
         centered
       >
@@ -937,18 +980,24 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
           <Text size="sm">
             {isDeletingAll 
               ? `TEM CERTEZA? Isso excluirá permanentemente TODAS as ${demands.length} demandas do banco de dados.` 
-              : `Deseja realmente excluir a demanda #${demandToDelete?.id}?`}
+              : demandToDelete?.archived 
+                ? `Deseja realmente desarquivar a demanda #${demandToDelete?.id}?`
+                : `Deseja realmente arquivar a demanda #${demandToDelete?.id}? (Ela poderá ser exibida através do filtro de arquivadas)`}
           </Text>
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setDeleteModalOpened(false)} radius={0}>
               Cancelar
             </Button>
             <Button 
-              color="red" 
+              color={demandToDelete?.archived ? "green" : "red"} 
               onClick={isDeletingAll ? handleDeleteAllDemands : handleDeleteSingleDemand} 
               radius={0}
             >
-              Excluir
+              {isDeletingAll 
+                ? "Excluir" 
+                : demandToDelete?.archived 
+                  ? "Desarquivar" 
+                  : "Arquivar"}
             </Button>
           </Group>
         </Stack>

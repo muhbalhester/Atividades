@@ -61,7 +61,9 @@ export default function ConsolidatedView({
 
   // Build consolidated row array solely from live databases
   const consolidatedData = useMemo<ConsolidatedRow[]>(() => {
-    return demands.map((demand) => {
+    return demands
+      .filter(d => !d.archived)
+      .map((demand) => {
       // Find associated project
       const associatedProject = projects.find(p => 
         p.id === demand.projectId || 
@@ -216,7 +218,6 @@ export default function ConsolidatedView({
             <Text size="xs">{text}</Text>
           </Box>
         }
-        keepInView
         withArrow 
         position="top" 
         transitionProps={{ duration: 150 }}
@@ -309,7 +310,7 @@ export default function ConsolidatedView({
           <Table 
             striped 
             highlightOnHover 
-            withBorder 
+            withTableBorder 
             withColumnBorders 
             verticalSpacing="xs"
             horizontalSpacing="sm"
