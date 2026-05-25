@@ -1,11 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Drawer, TextInput, Textarea, Button, Group, Select, MultiSelect, Stack, Paper, Text } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
-import dayjs from 'dayjs';
-import 'dayjs/locale/pt-br';
 import { Project, Task, Tag } from '../types';
-
-dayjs.locale('pt-br');
+import { getNowSP, toSafeDateSP, startOfDaySP, endOfDaySP } from '../utils';
 import { Timestamp, collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 
@@ -23,8 +20,8 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
   const [projectId, setProjectId] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [startDate, setStartDate] = useState<Date | null>(new Date());
-  const [endDate, setEndDate] = useState<Date | null>(new Date());
+  const [startDate, setStartDate] = useState<Date | null>(getNowSP());
+  const [endDate, setEndDate] = useState<Date | null>(getNowSP());
   const [tags, setTags] = useState<string[]>([]);
   const [availableTags, setAvailableTags] = useState<Tag[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -36,15 +33,8 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
       setDescription(initialTask?.description || '');
       setError(null);
       
-      const getInitialDate = (ts: any) => {
-        if (!ts) return new Date();
-        if (ts instanceof Date) return ts;
-        if (typeof ts.toDate === 'function') return ts.toDate();
-        return dayjs(ts).toDate();
-      };
-
-      setStartDate(getInitialDate(initialTask?.startDate));
-      setEndDate(getInitialDate(initialTask?.endDate));
+      setStartDate(toSafeDateSP(initialTask?.startDate));
+      setEndDate(toSafeDateSP(initialTask?.endDate));
       setTags(initialTask?.tags || []);
     }
   }, [opened, initialTask]);
@@ -65,8 +55,8 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
     if (!projectId || !title || !startDate || !endDate) return;
     
     // Ensure we have Date objects and normalize times for inclusion using dayjs for robustness
-    const start = dayjs(startDate).startOf('day').toDate();
-    const end = dayjs(endDate).endOf('day').toDate();
+    const start = startOfDaySP(startDate);
+    const end = endOfDaySP(endDate);
 
     if (start > end) {
       setError("A data de início não pode ser posterior à data de término.");

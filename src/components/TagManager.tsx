@@ -19,7 +19,7 @@ import {
 } from '@mantine/core';
 import { IconPlus, IconEdit, IconTrash, IconTags, IconUser, IconSettings, IconSearch, IconArrowsSort, IconDice5 } from '@tabler/icons-react';
 
-import { getContrastColor } from '../utils';
+import { getContrastColor, getNowTimestampSP } from '../utils';
 
 const COLORS = [
   '#228be6', '#12b886', '#fab005', '#fa5252', '#be4bdb', '#7950f2', 
@@ -86,7 +86,7 @@ export default function TagManager({ user }: TagManagerProps) {
           color,
           type,
           ownerId: user.uid,
-          createdAt: Timestamp.now()
+          createdAt: getNowTimestampSP()
         });
       }
       closeModal();

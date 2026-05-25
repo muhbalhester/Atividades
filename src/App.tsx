@@ -52,7 +52,7 @@ import {
   IconUsers,
   IconTable
 } from '@tabler/icons-react';
-import { getContrastColor } from './utils';
+import { getContrastColor, getNowTimestampSP } from './utils';
 import { 
   auth, 
   db, 
@@ -325,7 +325,7 @@ function MainContent() {
       const docRef = await addDoc(collection(db, getColName('projects')), {
         ...data,
         ownerId: user.uid,
-        createdAt: Timestamp.now()
+        createdAt: getNowTimestampSP()
       });
 
       // Update associated demands
@@ -441,7 +441,7 @@ function MainContent() {
       await setDoc(doc(db, 'authorized_users', cleanEmail), {
         email: cleanEmail,
         addedBy: user.email || user.uid,
-        addedAt: Timestamp.now()
+        addedAt: getNowTimestampSP()
       });
       setNewUserEmail('');
     } catch (err) {
@@ -465,7 +465,7 @@ function MainContent() {
       await addDoc(collection(db, getColName('tasks')), {
         ...data,
         ownerId: user.uid,
-        createdAt: Timestamp.now()
+        createdAt: getNowTimestampSP()
       });
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, 'tasks');
@@ -489,7 +489,7 @@ function MainContent() {
             userId: user?.uid,
             userName: 'Sistema',
             isSystem: true,
-            createdAt: Timestamp.now()
+            createdAt: getNowTimestampSP()
           });
         }
       }

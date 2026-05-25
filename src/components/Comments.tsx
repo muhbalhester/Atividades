@@ -4,8 +4,8 @@ import { IconSend, IconMessage2, IconRobot } from '@tabler/icons-react';
 import { collection, query, where, orderBy, onSnapshot, addDoc, Timestamp } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 import { ProjectComment } from '../types';
-import dayjs from 'dayjs';
 import { User } from 'firebase/auth';
+import { getNowTimestampSP, formatDateTimeSP } from '../utils';
 
 interface CommentsProps {
   projectId: string;
@@ -44,7 +44,7 @@ export default function Comments({ projectId, user }: CommentsProps) {
         userId: user.uid,
         userName: user.displayName || user.email || 'Usuário',
         userPhoto: user.photoURL,
-        createdAt: Timestamp.now()
+        createdAt: getNowTimestampSP()
       });
       setNewComment('');
     } catch (err) {
@@ -102,7 +102,7 @@ export default function Comments({ projectId, user }: CommentsProps) {
                         )}
                       </Group>
                       <Text size="sm" c="dimmed">
-                        {dayjs(comment.createdAt.toDate()).format('D MMM, HH:mm')}
+                        {formatDateTimeSP(comment.createdAt, 'D MMM, HH:mm')}
                       </Text>
                     </Group>
                     <Paper 

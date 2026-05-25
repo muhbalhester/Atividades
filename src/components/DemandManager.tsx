@@ -29,7 +29,7 @@ import Papa from 'papaparse';
 import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 import { collection, onSnapshot, query, orderBy, doc, Timestamp, deleteDoc, writeBatch, setDoc, updateDoc } from 'firebase/firestore';
 import { Demand } from '../types';
-import dayjs from 'dayjs';
+import { dayjs, getNowTimestampSP, parseCSVDateSP, formatDateTimeSP } from '../utils';
 
 interface SyncMetadata {
   lastSyncTime: Timestamp;
@@ -106,7 +106,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
       
       // Also clear sync metadata 
       await setDoc(doc(db, getColName('metadata'), 'demandsSync'), {
-        lastSyncTime: Timestamp.now(),
+        lastSyncTime: getNowTimestampSP(),
         lastSyncId: 'cleared'
       });
 
@@ -136,7 +136,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
       const safeId = demandId.replace(/\//g, '_');
       await updateDoc(doc(db, getColName('demands'), safeId), {
         observations: observationDraft,
-        updatedAt: Timestamp.now()
+        updatedAt: getNowTimestampSP()
       });
       setEditingDemandId(null);
     } catch (err) {
@@ -149,7 +149,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
       const safeId = demandId.replace(/\//g, '_');
       await updateDoc(doc(db, getColName('demands'), safeId), {
         googleDriveUrl: driveDraft || null,
-        updatedAt: Timestamp.now()
+        updatedAt: getNowTimestampSP()
       });
       setEditingDriveId(null);
     } catch (err) {
@@ -162,7 +162,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
       const safeId = demandId.replace(/\//g, '_');
       await updateDoc(doc(db, getColName('demands'), safeId), {
         seiProcessUrl: seiDraft || null,
-        updatedAt: Timestamp.now()
+        updatedAt: getNowTimestampSP()
       });
       setEditingSeiId(null);
     } catch (err) {
@@ -176,7 +176,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
     setMessage(null);
 
     const syncId = `sync_${Date.now()}`;
-    const syncTime = Timestamp.now();
+    const syncTime = getNowTimestampSP();
 
     Papa.parse(file, {
       header: true,
@@ -199,9 +199,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
             const safeId = rawId.replace(/\//g, '_');
 
             const parseDate = (dateStr: string) => {
-              if (!dateStr || dateStr === '-') return null;
-              const parsed = dayjs(dateStr, 'DD/MM/YYYY HH:mm');
-              return parsed.isValid() ? Timestamp.fromDate(parsed.toDate()) : null;
+              return parseCSVDateSP(dateStr);
             };
 
             const existingDemand = existingDemandsMap.get(safeId);
@@ -217,7 +215,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
               requester: String(row['Requisitante'] || '').trim() || 'Desconhecido',
               type: row['Tipo'] || null,
               purpose: String(row['Finalidade'] || '').trim() || 'Não informada',
-              registrationDate: parseDate(row['Data Cadastro']) || existingDemand?.registrationDate || Timestamp.now(),
+              registrationDate: parseDate(row['Data Cadastro']) || existingDemand?.registrationDate || getNowTimestampSP(),
               forwardDate: parseDate(row['Data Encam.']) || null,
               status: currentStatus,
               previousStatus: existingDemand?.status || null,
@@ -230,7 +228,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
               observations: existingDemand?.observations || null,
               googleDriveUrl: existingDemand?.googleDriveUrl || null,
               seiProcessUrl: existingDemand?.seiProcessUrl || null,
-              createdAt: existingDemand?.createdAt || Timestamp.now(),
+              createdAt: existingDemand?.createdAt || getNowTimestampSP(),
               updatedAt: syncTime
             };
 
@@ -354,7 +352,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
               const demandRef = doc(db, getColName('demands'), safeId);
               batch.update(demandRef, {
                 purchases: purchasesList,
-                updatedAt: Timestamp.now()
+                updatedAt: getNowTimestampSP()
               });
               count++;
 
@@ -431,7 +429,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
             <Group gap={4} mt={4}>
               <IconClock size={14} color="gray" />
               <Text size="xs" c="dimmed">
-                Última atualização: {dayjs(syncMeta.lastSyncTime.toDate()).format('DD/MM/YYYY HH:mm:ss')}
+                Última atualização: {formatDateTimeSP(syncMeta.lastSyncTime, 'DD/MM/YYYY HH:mm:ss')}
               </Text>
             </Group>
           )}
@@ -658,7 +656,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                             {demand.purpose}
                           </Text>
                           <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
-                            {dayjs(demand.registrationDate instanceof Timestamp ? demand.registrationDate.toDate() : demand.registrationDate).format('DD/MM/YYYY')}
+                            {formatDateTimeSP(demand.registrationDate, 'DD/MM/YYYY')}
                           </Text>
                         </Group>
                       </Stack>

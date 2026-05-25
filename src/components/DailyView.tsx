@@ -24,14 +24,8 @@ import {
   IconSettings,
   IconClock
 } from '@tabler/icons-react';
-import dayjs from 'dayjs';
-import isBetween from 'dayjs/plugin/isBetween';
-import 'dayjs/locale/pt-br';
 import { Task, Project, ProjectComment, Tag } from '../types';
-import { getContrastColor } from '../utils';
-
-dayjs.locale('pt-br');
-dayjs.extend(isBetween);
+import { getContrastColor, dayjs, getNowSP, formatDateTimeSP } from '../utils';
 
 interface DailyViewProps {
   tasks: Task[];
@@ -41,25 +35,25 @@ interface DailyViewProps {
 }
 
 export default function DailyView({ tasks, projects, comments, tags }: DailyViewProps) {
-  const [selectedDate, setSelectedDate] = useState<Date | null>(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date | null>(getNowSP());
   const [showTasks, setShowTasks] = useState(true);
   const [showComments, setShowComments] = useState(true);
 
   const filteredData = useMemo(() => {
     if (!selectedDate) return { dailyTasks: [], dailyComments: [] };
 
-    const startOfDay = dayjs(selectedDate).startOf('day');
-    const endOfDay = dayjs(selectedDate).endOf('day');
+    const startOfDay = dayjs(selectedDate).tz('America/Sao_Paulo').startOf('day');
+    const endOfDay = dayjs(selectedDate).tz('America/Sao_Paulo').endOf('day');
 
     const dailyTasks = tasks.filter(task => {
-      const taskStart = dayjs(task.startDate.toDate());
-      const taskEnd = dayjs(task.endDate.toDate());
+      const taskStart = dayjs(task.startDate.toDate()).tz('America/Sao_Paulo');
+      const taskEnd = dayjs(task.endDate.toDate()).tz('America/Sao_Paulo');
       // A tarefa está em execução se houver sobreposição com o dia selecionado
       return taskStart.isBefore(endOfDay) && taskEnd.isAfter(startOfDay);
     });
 
     const dailyComments = comments.filter(comment => {
-      const commentDate = dayjs(comment.createdAt.toDate());
+      const commentDate = dayjs(comment.createdAt.toDate()).tz('America/Sao_Paulo');
       return commentDate.isBetween(startOfDay, endOfDay, 'minute', '[]');
     });
 
@@ -167,9 +161,9 @@ export default function DailyView({ tasks, projects, comments, tags }: DailyView
                         </Table.Td>
                         <Table.Td>
                           <Group gap={4}>
-                            <IconClock size={14} color={dayjs().isAfter(task.endDate.toDate()) ? 'red' : 'gray'} />
-                            <Text size="sm" c={dayjs().isAfter(task.endDate.toDate()) ? 'red' : 'inherit'}>
-                              {dayjs(task.endDate.toDate()).format('DD/MM/YYYY')}
+                            <IconClock size={14} color={dayjs().tz('America/Sao_Paulo').isAfter(task.endDate.toDate()) ? 'red' : 'gray'} />
+                            <Text size="sm" c={dayjs().tz('America/Sao_Paulo').isAfter(task.endDate.toDate()) ? 'red' : 'inherit'}>
+                              {formatDateTimeSP(task.endDate, 'DD/MM/YYYY')}
                             </Text>
                           </Group>
                         </Table.Td>
@@ -212,7 +206,7 @@ export default function DailyView({ tasks, projects, comments, tags }: DailyView
                             <Group justify="space-between">
                               <Text size="xs" fw={700}>{comment.userName}</Text>
                               <Text size="xs" c="dimmed">
-                                {dayjs(comment.createdAt.toDate()).format('HH:mm')}
+                                {formatDateTimeSP(comment.createdAt, 'HH:mm')}
                               </Text>
                             </Group>
                             <Text size="sm" style={{ fontStyle: comment.isSystem ? 'italic' : 'normal' }}>

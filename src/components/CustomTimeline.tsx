@@ -20,7 +20,7 @@ import {
   IconUser,
   IconSettings
 } from '@tabler/icons-react';
-import dayjs from 'dayjs';
+import { dayjs, formatDateTimeSP } from '../utils';
 import { Task, Tag } from '../types';
 import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
@@ -111,7 +111,7 @@ export default function CustomTimeline({ tasks, onTaskClick, showCompleted, onTo
       const end = task.endDate.toDate().getTime();
 
       const isCompleted = task.progress === 100;
-      const isOverdue = !isCompleted && dayjs(task.endDate.toDate()).isBefore(dayjs(), 'day');
+      const isOverdue = !isCompleted && dayjs(task.endDate.toDate()).isBefore(dayjs().tz('America/Sao_Paulo'), 'day');
       
       let statusColor = 'blue';
       if (isCompleted) statusColor = 'green';
@@ -301,7 +301,7 @@ export default function CustomTimeline({ tasks, onTaskClick, showCompleted, onTo
                           <Stack gap={4} p={4}>
                             <Text fw={700} size="sm">{position.task.title}</Text>
                             <Text size="xs" c="dimmed">
-                              {dayjs(position.task.startDate.toDate()).format('DD/MM/YYYY')} - {dayjs(position.task.endDate.toDate()).format('DD/MM/YYYY')}
+                              {formatDateTimeSP(position.task.startDate, 'DD/MM/YYYY')} - {formatDateTimeSP(position.task.endDate, 'DD/MM/YYYY')}
                             </Text>
                             {position.task.description && (
                               <Text size="xs" lineClamp={3} style={{ fontStyle: 'italic' }}>

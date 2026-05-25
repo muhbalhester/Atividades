@@ -31,7 +31,7 @@ import {
   IconHistory,
   IconMessage2
 } from '@tabler/icons-react';
-import dayjs from 'dayjs';
+import { dayjs, getNowSP, formatDateTimeSP } from '../utils';
 import { Project, Task, Tag, ProjectComment } from '../types';
 import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
@@ -58,7 +58,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
   const [availableTags, setAvailableTags] = useState<Tag[]>([]);
 
   const overdueTasks = useMemo(() => {
-    const now = new Date();
+    const now = getNowSP();
     return tasks.filter(t => t.progress < 100 && t.endDate.toDate() < now);
   }, [tasks]);
 
@@ -319,7 +319,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
                           const width = ((visibleEnd - visibleStart) / windowDuration) * 100;
 
                           const isCompleted = task.progress === 100;
-                          const isOverdue = !isCompleted && dayjs(task.endDate.toDate()).isBefore(dayjs(), 'day');
+                          const isOverdue = !isCompleted && dayjs(task.endDate.toDate()).isBefore(dayjs().tz('America/Sao_Paulo'), 'day');
                           
                           let statusColor = 'blue';
                           if (isCompleted) statusColor = 'green';
@@ -335,7 +335,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
                                 <Stack gap={4} p={4}>
                                   <Text fw={700} size="sm">{task.title}</Text>
                                   <Text size="xs" c="dimmed">
-                                    {dayjs(task.startDate.toDate()).format('DD/MM/YYYY')} - {dayjs(task.endDate.toDate()).format('DD/MM/YYYY')}
+                                    {formatDateTimeSP(task.startDate, 'DD/MM/YYYY')} - {formatDateTimeSP(task.endDate, 'DD/MM/YYYY')}
                                   </Text>
                                   {task.description && (
                                     <Text size="xs" lineClamp={3} style={{ fontStyle: 'italic' }}>
@@ -428,7 +428,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
                       <Text fw={600} size="sm" truncate>{task.title}</Text>
                       <Group justify="space-between" mt={4}>
                         <Text size="xs" c="red" fw={500}>
-                          {dayjs(task.endDate.toDate()).format('DD/MM/YYYY')}
+                          {formatDateTimeSP(task.endDate, 'DD/MM/YYYY')}
                         </Text>
                         <Text size="xs" c="dimmed">
                           {projects.find(p => p.id === task.projectId)?.name}
@@ -460,7 +460,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
                         <IconMessage2 size={12} color="gray" />
                         <Text size="xs" fw={700} truncate>{comment.userName}</Text>
                         <Text size="10px" c="dimmed" style={{ marginLeft: 'auto' }}>
-                          {dayjs(comment.createdAt.toDate()).format('DD/MM')}
+                          {formatDateTimeSP(comment.createdAt, 'DD/MM')}
                         </Text>
                       </Group>
                       <Text size="xs" lineClamp={2} style={{ fontStyle: comment.isSystem ? 'italic' : 'normal' }}>
