@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { 
   Paper, 
   Text, 
@@ -49,6 +49,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
   const [uploading, setUploading] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string[]>(['Para compras']);
+  const [typeFilter, setTypeFilter] = useState<string[]>(['Compra']);
   const [projectAssociationFilter, setProjectAssociationFilter] = useState<string>('all');
   const [purchasesFilter, setPurchasesFilter] = useState<string>('all');
   const [onlyChangedToBuying, setOnlyChangedToBuying] = useState(false);
@@ -64,6 +65,18 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
   const [driveDraft, setDriveDraft] = useState('');
   const [editingSeiId, setEditingSeiId] = useState<string | null>(null);
   const [seiDraft, setSeiDraft] = useState('');
+
+  const availableTypes = useMemo(() => {
+    const typesSet = new Set<string>();
+    typesSet.add('Compra');
+    typesSet.add('Serviço');
+    demands.forEach(d => {
+      if (d.type) {
+        typesSet.add(d.type);
+      }
+    });
+    return Array.from(typesSet);
+  }, [demands]);
 
   useEffect(() => {
     const qDemands = query(collection(db, getColName('demands')), orderBy('registrationDate', 'desc'));
@@ -567,7 +580,12 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
       matchesPurchases = !(d.purchases && d.purchases.length > 0);
     }
 
-    return matchesSearch && matchesStatus && matchesProject && matchesChanged && matchesPurchases;
+    const matchesType = typeFilter.length === 0 || typeFilter.some(t => {
+      const dType = d.type || '';
+      return dType.toLowerCase() === t.toLowerCase();
+    });
+
+    return matchesSearch && matchesStatus && matchesProject && matchesChanged && matchesPurchases && matchesType;
   });
 
   return (
@@ -702,6 +720,42 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
               <>
                 <Divider my="xs" />
                 <Button variant="subtle" size="compact-xs" fullWidth onClick={() => setStatusFilter([])} radius={0}>
+                  Limpar Filtros
+                </Button>
+              </>
+            )}
+          </Menu.Dropdown>
+        </Menu>
+        <Menu closeOnItemClick={false} shadow="md" width={220}>
+          <Menu.Target>
+            <Button 
+              variant="default" 
+              radius={0} 
+              style={{ width: 180, justifyContent: 'space-between' }}
+              rightSection={<IconFilter size={14} style={{ opacity: 0.5 }} />}
+            >
+              <Group gap="xs" wrap="nowrap" style={{ overflow: 'hidden' }}>
+                <Text size="sm" truncate>
+                  {typeFilter.length === 0 ? 'Todos os Tipos' : 
+                   typeFilter.length === 1 ? `Tipo: ${typeFilter[0]}` :
+                   `${typeFilter.length} tipos`}
+                </Text>
+              </Group>
+            </Button>
+          </Menu.Target>
+          <Menu.Dropdown p="xs">
+            <Text size="xs" fw={700} mb="xs" c="dimmed">FILTRAR TIPO</Text>
+            <Checkbox.Group value={typeFilter} onChange={setTypeFilter}>
+              <Stack gap="xs">
+                {availableTypes.map(t => (
+                  <Checkbox key={t} value={t} label={t.toUpperCase()} radius={0} size="sm" />
+                ))}
+              </Stack>
+            </Checkbox.Group>
+            {typeFilter.length > 0 && (
+              <>
+                <Divider my="xs" />
+                <Button variant="subtle" size="compact-xs" fullWidth onClick={() => setTypeFilter([])} radius={0}>
                   Limpar Filtros
                 </Button>
               </>
