@@ -18,7 +18,8 @@ import {
   IconPlus,
   IconMinus,
   IconUser,
-  IconSettings
+  IconSettings,
+  IconGitBranch
 } from '@tabler/icons-react';
 import { dayjs, formatDateTimeSP } from '../utils';
 import { Task, Tag } from '../types';
@@ -299,7 +300,14 @@ export default function CustomTimeline({ tasks, onTaskClick, showCompleted, onTo
                         withArrow 
                         label={
                           <Stack gap={4} p={4}>
-                            <Text fw={700} size="sm">{position.task.title}</Text>
+                            <Group gap={6} align="center" wrap="nowrap">
+                              <Text fw={700} size="sm" style={{ flex: 1 }}>{position.task.title}</Text>
+                              {position.task.isFlowTask && (
+                                <Badge size="xs" color="grape" variant="filled" radius={0} style={{ flexShrink: 0 }}>
+                                  Fluxo
+                                </Badge>
+                              )}
+                            </Group>
                             <Text size="xs" c="dimmed">
                               {formatDateTimeSP(position.task.startDate, 'DD/MM/YYYY')} - {formatDateTimeSP(position.task.endDate, 'DD/MM/YYYY')}
                             </Text>
@@ -348,9 +356,18 @@ export default function CustomTimeline({ tasks, onTaskClick, showCompleted, onTo
                             backgroundColor: position.isPlaceholder 
                               ? (colorScheme === 'dark' ? `var(--mantine-color-${position.statusColor}-9)` : `var(--mantine-color-${position.statusColor}-0)`) 
                               : (colorScheme === 'dark' ? `var(--mantine-color-${position.statusColor}-8)` : `var(--mantine-color-${position.statusColor}-6)`),
-                            border: position.isPlaceholder 
+                            borderTop: position.isPlaceholder 
                               ? `1px dashed var(--mantine-color-${position.statusColor}-5)`
                               : 'none',
+                            borderBottom: position.isPlaceholder 
+                              ? `1px dashed var(--mantine-color-${position.statusColor}-5)`
+                              : 'none',
+                            borderLeft: position.isPlaceholder
+                              ? `1px dashed var(--mantine-color-${position.statusColor}-5)`
+                              : (!position.isClampedStart ? '2px solid rgba(255,255,255,0.3)' : 'none'),
+                            borderRight: position.isPlaceholder
+                              ? `1px dashed var(--mantine-color-${position.statusColor}-5)`
+                              : (!position.isClampedEnd ? '2px solid rgba(255,255,255,0.3)' : 'none'),
                             borderRadius: '0px',
                             cursor: 'pointer',
                             display: 'flex',
@@ -361,29 +378,26 @@ export default function CustomTimeline({ tasks, onTaskClick, showCompleted, onTo
                             boxShadow: position.isPlaceholder ? 'none' : '0 2px 4px rgba(0,0,0,0.1)',
                             transition: 'transform 0.1s ease, filter 0.1s ease',
                             zIndex: 5,
-                            borderLeft: !position.isPlaceholder && position.isClampedStart ? 'none' : undefined,
-                            borderRight: !position.isPlaceholder && position.isClampedEnd ? 'none' : undefined,
-                            borderLeftStyle: !position.isPlaceholder && !position.isClampedStart ? 'solid' : undefined,
-                            borderRightStyle: !position.isPlaceholder && !position.isClampedEnd ? 'solid' : undefined,
-                            borderLeftWidth: !position.isPlaceholder && !position.isClampedStart ? '2px' : undefined,
-                            borderRightWidth: !position.isPlaceholder && !position.isClampedEnd ? '2px' : undefined,
-                            borderLeftColor: !position.isPlaceholder && !position.isClampedStart ? 'rgba(255,255,255,0.3)' : undefined,
-                            borderRightColor: !position.isPlaceholder && !position.isClampedEnd ? 'rgba(255,255,255,0.3)' : undefined,
                           }}
                           className="task-block"
                         >
-                          <Text 
-                            size="xs" 
-                            fw={700} 
-                            c={position.isPlaceholder ? `var(--mantine-color-${position.statusColor}-7)` : 'white'} 
-                            truncate 
-                            style={{ pointerEvents: 'none', fontSize: position.isPlaceholder ? '12px' : undefined }}
-                          >
-                            {position.isPlaceholder 
-                              ? (position.direction === 'left' ? '←' : '→') 
-                              : position.task.title
-                            }
-                          </Text>
+                          <Group gap={4} wrap="nowrap" style={{ width: '100%', pointerEvents: 'none' }}>
+                            {!position.isPlaceholder && position.task.isFlowTask && (
+                              <IconGitBranch size={14} color="rgba(255,255,255,0.9)" style={{ flexShrink: 0 }} />
+                            )}
+                            <Text 
+                              size="xs" 
+                              fw={700} 
+                              c={position.isPlaceholder ? `var(--mantine-color-${position.statusColor}-7)` : 'white'} 
+                              truncate 
+                              style={{ flex: 1, fontSize: position.isPlaceholder ? '12px' : undefined }}
+                            >
+                              {position.isPlaceholder 
+                                ? (position.direction === 'left' ? '←' : '→') 
+                                : position.task.title
+                              }
+                            </Text>
+                          </Group>
                         </Box>
                       </Tooltip>
                     )}

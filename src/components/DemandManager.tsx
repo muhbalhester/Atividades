@@ -131,6 +131,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
         updatedAt: getNowTimestampSP()
       });
       setDemandToDelete(null);
+      setDeleteModalOpened(false);
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `demands/${demandToDelete.id}`);
     }
@@ -407,9 +408,134 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
     });
   };
 
+  const handleSyncSupplyNotifications = async (file: File | null) => {
+    if (!file) return;
+    setUploading(true);
+    setMessage(null);
+
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      delimiter: ";",
+      complete: async (results) => {
+        try {
+          const getRowVal = (row: any, ...keys: string[]) => {
+            const rowKeys = Object.keys(row);
+            const normalizedKeys = keys.map(k => k.toLowerCase().replace(/[^a-z0-9_#]/g, ''));
+            
+            for (const rKey of rowKeys) {
+              const normRKey = rKey.toLowerCase().replace(/[^a-z0-9_#]/g, '');
+              if (normalizedKeys.includes(normRKey)) {
+                return row[rKey];
+              }
+            }
+            return '';
+          };
+
+          const formatNotifPurchase = (val: string) => {
+            const clean = val.replace(/\D/g, '');
+            if (clean.length === 12) {
+              const year = clean.substring(0, 4);
+              const numPart = clean.substring(4);
+              const numVal = parseInt(numPart, 10);
+              if (!isNaN(numVal)) {
+                return `${numVal}/${year}`;
+              }
+            }
+            return val;
+          };
+
+          const normalizePurchaseStr = (p: string) => {
+            return p.replace(/[\s/]/g, '').toLowerCase();
+          };
+
+          let updateCount = 0;
+          let batch = writeBatch(db);
+
+          for (const row of results.data as any[]) {
+            const rawNotifPurchase = String(
+              getRowVal(row, 'Compra', 'Número da Compra', 'Número Compra', 'Nº Compra', 'Processo Compra')
+            ).trim();
+
+            if (!rawNotifPurchase) continue;
+
+            const cleanNotifPurchase = rawNotifPurchase.replace(/^['"]|['"]$/g, '').trim();
+            if (!cleanNotifPurchase) continue;
+
+            const rawDate = String(
+              getRowVal(row, 'Data Cadastro', 'Data Notificação', 'Data', 'Data da Notificação', 'Notificação')
+            ).trim();
+
+            const cleanDate = rawDate.replace(/^['"]|['"]$/g, '').trim();
+
+            const formattedPurchase = formatNotifPurchase(cleanNotifPurchase);
+            const normFormatted = normalizePurchaseStr(formattedPurchase);
+            const normRaw = normalizePurchaseStr(cleanNotifPurchase);
+
+            let notificationTimestamp = parseCSVDateSP(cleanDate, 'DD/MM/YYYY HH:mm') || parseCSVDateSP(cleanDate, 'DD/MM/YYYY');
+            if (!notificationTimestamp && cleanDate) {
+              const djs = dayjs(cleanDate);
+              if (djs.isValid()) {
+                notificationTimestamp = Timestamp.fromDate(djs.toDate());
+              }
+            }
+            if (!notificationTimestamp) {
+              notificationTimestamp = getNowTimestampSP();
+            }
+
+            const matchingDemands = demands.filter(d => {
+              if (!d.purchases || d.purchases.length === 0) return false;
+              return d.purchases.some(p => {
+                const normP = normalizePurchaseStr(p);
+                return normP === normFormatted || normP === normRaw;
+              });
+            });
+
+            for (const d of matchingDemands) {
+              const demandRef = doc(db, getColName('demands'), d.id);
+              batch.update(demandRef, {
+                status: 'Finalizada',
+                previousStatus: d.status || null,
+                finalized: true,
+                supplyNotificationDate: notificationTimestamp,
+                updatedAt: getNowTimestampSP()
+              });
+              updateCount++;
+
+              if (updateCount % 450 === 0) {
+                await batch.commit();
+                batch = writeBatch(db);
+              }
+            }
+          }
+
+          if (updateCount > 0) {
+            await batch.commit();
+          }
+
+          setMessage({
+            type: 'success',
+            text: `Sincronização de notificações concluída com sucesso! ${updateCount} demandas correspondentes foram atualizadas e marcadas como Finalizadas.`
+          });
+        } catch (error: any) {
+          console.error("Erro ao sincronizar notificações de fornecimento:", error);
+          setMessage({ type: 'error', text: `Erro ao sincronizar notificações: ${error.message}` });
+        } finally {
+          setUploading(false);
+        }
+      },
+      error: (error) => {
+        setMessage({ type: 'error', text: `Erro na leitura do arquivo CSV de notificações: ${error.message}` });
+        setUploading(false);
+      }
+    });
+  };
+
   const filteredDemands = demands.filter(d => {
-    if (!showArchived && d.archived) {
-      return false;
+    if (showArchived) {
+      if (!d.archived) return false;
+    } else {
+      if (d.archived) return false;
     }
 
     const matchesSearch = 
@@ -477,7 +603,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
           <FileButton onChange={handleUpload} accept=".csv">
             {(props) => (
               <Button {...props} leftSection={<IconUpload size={18} />} loading={uploading} radius={0}>
-                Sincronizar Planilha
+                Sincronizar Demandas
               </Button>
             )}
           </FileButton>
@@ -485,6 +611,13 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
             {(props) => (
               <Button {...props} variant="outline" color="blue" leftSection={<IconUpload size={18} />} loading={uploading} radius={0}>
                 Sincronizar Compras
+              </Button>
+            )}
+          </FileButton>
+          <FileButton onChange={handleSyncSupplyNotifications} accept=".csv">
+            {(props) => (
+              <Button {...props} variant="outline" color="violet" leftSection={<IconUpload size={18} />} loading={uploading} radius={0}>
+                Sincronizar Notificações
               </Button>
             )}
           </FileButton>
@@ -539,6 +672,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                 <Checkbox value="Em elaboração" label="EM ELABORAÇÃO" radius={0} size="sm" />
                 <Checkbox value="Cancelada" label="CANCELADA" radius={0} size="sm" />
                 <Checkbox value="Analisada" label="ANALISADA" radius={0} size="sm" />
+                <Checkbox value="Finalizada" label="FINALIZADA" radius={0} size="sm" />
               </Stack>
             </Checkbox.Group>
             {statusFilter.length > 0 && (
@@ -590,7 +724,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
         </Box>
         <Box style={{ display: 'flex', alignItems: 'center', alignSelf: 'center', height: 36 }}>
           <Switch
-            label="EXIBIR ARQUIVADAS"
+            label="EXIBIR APENAS ARQUIVADAS"
             checked={showArchived}
             onChange={(event) => setShowArchived(event.currentTarget.checked)}
             radius={0}
@@ -641,7 +775,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                           <Text fw={700} size="sm" c="blue">#{demand.id}</Text>
                           <Divider orientation="vertical" />
                           <Text fw={600} size="sm">{demand.requester}</Text>
-                          <Badge size="xs" variant="filled" color="gray" radius={0}>{demand.status}</Badge>
+                          <Badge size="xs" variant="filled" color={demand.status.toLowerCase() === 'finalizada' ? 'emerald' : 'gray'} radius={0}>{demand.status}</Badge>
                           
                           {demand.archived && (
                             <Badge size="xs" variant="filled" color="indigo" radius={0} leftSection={<IconArchive size={10} />}>ARQUIVADA</Badge>
@@ -811,6 +945,16 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                                 : '-'}
                             </Text>
                           </Stack>
+                          {demand.supplyNotificationDate && (
+                            <Stack gap={2}>
+                              <Text size="xs" c="dimmed" fw={700}>NOTIFICAÇÃO</Text>
+                              <Group gap="xs" align="center" style={{ marginTop: '2px' }}>
+                                <Badge size="xs" color="teal" variant="light" radius={0}>
+                                  {formatDateTimeSP(demand.supplyNotificationDate, 'DD/MM/YYYY')}
+                                </Badge>
+                              </Group>
+                            </Stack>
+                          )}
                         </Group>
 
                         <Divider label="Documentos e Links" labelPosition="center" color="rgba(0,0,0,0.05)" />

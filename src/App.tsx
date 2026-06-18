@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   MantineProvider, 
   AppShell, 
@@ -23,8 +23,11 @@ import {
   Switch,
   Textarea,
   Popover,
-  Modal
+  Modal,
+  Select,
+  Tooltip
 } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
 import { 
   IconSun, 
   IconMoonStars, 
@@ -50,7 +53,13 @@ import {
   IconExternalLink,
   IconBug,
   IconUsers,
-  IconTable
+  IconTable,
+  IconBinary,
+  IconGitBranch,
+  IconChartBar,
+  IconLayoutSidebarLeftCollapse,
+  IconLayoutSidebarLeftExpand,
+  IconChecks
 } from '@tabler/icons-react';
 import { getContrastColor, getNowTimestampSP } from './utils';
 import { 
@@ -83,9 +92,10 @@ import {
   orderBy,
   deleteField,
   writeBatch,
-  getDocs
+  getDocs,
+  enableNetwork
 } from 'firebase/firestore';
-import { Project, Task, Tag, GanttTask, ProjectComment, Demand } from './types';
+import { Project, Task, Tag, GanttTask, ProjectComment, Demand, Flow, FlowTask } from './types';
 import CustomTimeline from './components/CustomTimeline';
 import Comments from './components/Comments';
 import ProjectForm from './components/ProjectForm';
@@ -96,6 +106,10 @@ import DailyView from './components/DailyView';
 import DemandManager from './components/DemandManager';
 import DemandSelectorModal from './components/DemandSelectorModal';
 import ConsolidatedView from './components/ConsolidatedView';
+import ProjectList from './components/ProjectList';
+import FlowManager from './components/FlowManager';
+import DesempenhoView from './components/DesempenhoView';
+import DeptTasks from './components/DeptTasks';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
 
@@ -131,7 +145,7 @@ function MainContent() {
   const [demands, setDemands] = useState<Demand[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [projectSearch, setProjectSearch] = useState('');
-  const [activeView, setActiveView] = useState<'projects' | 'tags' | 'dashboard' | 'daily' | 'demands' | 'users' | 'consolidated'>('dashboard');
+  const [activeView, setActiveView] = useState<'projects' | 'projects_list' | 'tags' | 'dashboard' | 'daily' | 'demands' | 'users' | 'consolidated' | 'flows' | 'desempenho' | 'dept_tasks'>('dashboard');
   const [showCompleted, setShowCompleted] = useState(true);
   const [timelineTargetDate, setTimelineTargetDate] = useState<Date | null>(null);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
@@ -144,6 +158,42 @@ function MainContent() {
   const [expandedSection, setExpandedSection] = useState<'tasks' | 'comments'>('tasks');
   const [loading, setLoading] = useState(true);
   const [resetModalOpened, setResetModalOpened] = useState(false);
+  const [navbarCollapsed, setNavbarCollapsed] = useState(() => localStorage.getItem('navbarCollapsed') === 'true');
+
+  useEffect(() => {
+    localStorage.setItem('navbarCollapsed', String(navbarCollapsed));
+  }, [navbarCollapsed]);
+
+  // Connection monitoring state
+  const [isDbOnline, setIsDbOnline] = useState(navigator.onLine);
+  const [isReconnecting, setIsReconnecting] = useState(false);
+  const [reconnectResult, setReconnectResult] = useState<'success' | 'error' | null>(null);
+
+  useEffect(() => {
+    const handleOnline = () => setIsDbOnline(true);
+    const handleOffline = () => setIsDbOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const handleReconnect = async () => {
+    setIsReconnecting(true);
+    setReconnectResult(null);
+    try {
+      await enableNetwork(db);
+      setIsDbOnline(navigator.onLine);
+      setReconnectResult('success');
+    } catch (err) {
+      console.error('Erro ao reconectar ao Firebase:', err);
+      setReconnectResult('error');
+    } finally {
+      setIsReconnecting(false);
+    }
+  };
 
   // User management states
   const [authorizedUsers, setAuthorizedUsers] = useState<{ id: string; email: string; addedBy?: string; addedAt?: any }[]>([]);
@@ -171,6 +221,13 @@ function MainContent() {
   const [demandSelectorOpened, setDemandSelectorOpened] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+
+  // Standard Workflows state
+  const [flows, setFlows] = useState<Flow[]>([]);
+  const [flowTasks, setFlowTasks] = useState<FlowTask[]>([]);
+  const [workflowModalOpened, setWorkflowModalOpened] = useState(false);
+  const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>('');
+  const [workflowStartDate, setWorkflowStartDate] = useState<Date | null>(null);
 
   // Reset description edit state when project or view changes
   useEffect(() => {
@@ -285,12 +342,32 @@ function MainContent() {
       setDemands(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Demand)));
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'demands'));
 
+    const flowsQuery = query(
+      collection(db, getColName('flows')),
+      orderBy('createdAt', 'desc')
+    );
+
+    const unsubscribeFlows = onSnapshot(flowsQuery, (snapshot) => {
+      setFlows(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Flow)));
+    }, (err) => handleFirestoreError(err, OperationType.LIST, 'flows'));
+
+    const flowTasksQuery = query(
+      collection(db, getColName('flow_tasks')),
+      orderBy('startDay', 'asc')
+    );
+
+    const unsubscribeFlowTasks = onSnapshot(flowTasksQuery, (snapshot) => {
+      setFlowTasks(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as FlowTask)));
+    }, (err) => handleFirestoreError(err, OperationType.LIST, 'flow_tasks'));
+
     return () => {
       unsubscribeProjects();
       unsubscribeTasks();
       unsubscribeTags();
       unsubscribeComments();
       unsubscribeDemands();
+      unsubscribeFlows();
+      unsubscribeFlowTasks();
     };
   }, [user, isAuthorized, env]);
 
@@ -462,8 +539,13 @@ function MainContent() {
   const handleAddTask = async (data: Partial<Task>) => {
     if (!user) return;
     try {
+      const { id, ...cleanData } = data;
+      // Also remove any other key that might have an undefined value to avoid Firestore errors
+      const sanitizedData = Object.fromEntries(
+        Object.entries(cleanData).filter(([_, v]) => v !== undefined)
+      );
       await addDoc(collection(db, getColName('tasks')), {
-        ...data,
+        ...sanitizedData,
         ownerId: user.uid,
         createdAt: getNowTimestampSP()
       });
@@ -506,6 +588,50 @@ function MainContent() {
       await deleteDoc(doc(db, getColName('tasks'), id));
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `tasks/${id}`);
+    }
+  };
+
+  const handleBindWorkflow = async () => {
+    if (!user || !selectedProjectId || !selectedWorkflowId || !workflowStartDate) return;
+    try {
+      const selectedFlow = flows.find(f => f.id === selectedWorkflowId);
+      if (!selectedFlow) return;
+
+      const tasksToCreate = flowTasks.filter(t => t.flowId === selectedWorkflowId);
+      if (tasksToCreate.length === 0) {
+        setWorkflowModalOpened(false);
+        setSelectedWorkflowId('');
+        setWorkflowStartDate(null);
+        return;
+      }
+
+      const d1 = dayjs(workflowStartDate).startOf('day');
+
+      for (const fTask of tasksToCreate) {
+        const tStart = d1.add(fTask.startDay - 1, 'day');
+        const tEnd = d1.add(fTask.endDay - 1, 'day').endOf('day');
+
+        await addDoc(collection(db, getColName('tasks')), {
+          projectId: selectedProjectId,
+          title: fTask.title,
+          description: fTask.description || '',
+          startDate: Timestamp.fromDate(tStart.toDate()),
+          endDate: Timestamp.fromDate(tEnd.toDate()),
+          progress: 0,
+          tags: [],
+          isFlowTask: true,
+          flowTaskId: fTask.id,
+          flowId: selectedWorkflowId,
+          ownerId: user.uid,
+          createdAt: getNowTimestampSP()
+        });
+      }
+
+      setWorkflowModalOpened(false);
+      setSelectedWorkflowId('');
+      setWorkflowStartDate(null);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, 'tasks');
     }
   };
 
@@ -553,10 +679,56 @@ function MainContent() {
     );
   }
 
+  const renderNavButton = (
+    label: string,
+    icon: React.ReactNode,
+    active: boolean,
+    onClick: () => void
+  ) => {
+    const navLink = (
+      <NavLink
+        label={navbarCollapsed ? "" : label}
+        leftSection={icon}
+        active={active}
+        onClick={onClick}
+        radius={0}
+        styles={navbarCollapsed ? {
+          root: {
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            width: '100%',
+            height: 40,
+            padding: 0,
+          },
+          section: {
+            margin: 0,
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          body: {
+            display: 'none',
+          }
+        } : undefined}
+      />
+    );
+
+    if (navbarCollapsed) {
+      return (
+        <Tooltip label={label} position="right" withArrow offset={15} radius={0} key={label}>
+          {navLink}
+        </Tooltip>
+      );
+    }
+
+    return navLink;
+  };
+
   return (
     <AppShell
       header={{ height: 60 }}
-      navbar={{ width: 300, breakpoint: 'sm' }}
+      navbar={{ width: navbarCollapsed ? 70 : 300, breakpoint: 'sm' }}
       padding="md"
     >
       <AppShell.Header p="xs">
@@ -583,6 +755,33 @@ function MainContent() {
               </Badge>
             )}
           </Group>
+
+          <Group gap="sm" style={{ flex: 1, maxWidth: 500, margin: '0 20px' }}>
+            <TextInput
+              placeholder="Buscar projetos..."
+              leftSection={<IconSearch size={14} />}
+              value={projectSearch}
+              onChange={(e) => {
+                setProjectSearch(e.currentTarget.value);
+                if (activeView !== 'projects_list') {
+                  setActiveView('projects_list');
+                  setSelectedProjectId(null);
+                }
+              }}
+              radius={0}
+              size="sm"
+              style={{ flex: 1 }}
+            />
+            <Button 
+              leftSection={<IconPlus size={16} />} 
+              onClick={() => { setEditingProject(null); setProjectModalOpened(true); }} 
+              radius={0}
+              size="sm"
+            >
+              Criar Projeto
+            </Button>
+          </Group>
+
           <Group gap="xs">
             {isDebugAuthorized && (
               <Popover width={280} position="bottom-end" withArrow shadow="md">
@@ -611,6 +810,47 @@ function MainContent() {
                         color="red"
                         size="md"
                       />
+                    </Box>
+                    
+                    <Divider />
+
+                    <Box py={4}>
+                      <Text size="xs" fw={600} mb={6}>Conexão com Firebase</Text>
+                      <Group gap="xs" justify="space-between" align="center">
+                        <Group gap={6}>
+                          <Box 
+                            style={{ 
+                              width: 8, 
+                              height: 8, 
+                              borderRadius: '50%', 
+                              backgroundColor: isDbOnline ? '#40c057' : '#fa5252' 
+                            }} 
+                          />
+                          <Text size="xs" c={isDbOnline ? 'green' : 'red'} fw={500}>
+                            {isDbOnline ? 'Conectado (Online)' : 'Desconectado'}
+                          </Text>
+                        </Group>
+                        <Button 
+                          variant="light" 
+                          color="green" 
+                          size="compact-xs" 
+                          radius={0}
+                          loading={isReconnecting}
+                          onClick={handleReconnect}
+                        >
+                          Reconectar
+                        </Button>
+                      </Group>
+                      {reconnectResult === 'success' && (
+                        <Text size="10px" c="green" mt={4} ta="center">
+                          Conexão restabelecida!
+                        </Text>
+                      )}
+                      {reconnectResult === 'error' && (
+                        <Text size="10px" c="red" mt={4} ta="center">
+                          Falha ao reconectar.
+                        </Text>
+                      )}
                     </Box>
                     
                     <Divider />
@@ -647,117 +887,80 @@ function MainContent() {
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="xs">
-        <AppShell.Section mb="sm">
-          <Stack gap="xs">
-            <NavLink
-              label="Dashboard"
-              leftSection={<IconLayoutDashboard size={18} />}
-              active={activeView === 'dashboard'}
-              onClick={() => setActiveView('dashboard')}
-              radius={0}
-            />
-            <NavLink
-              label="Etiquetas"
-              leftSection={<IconTags size={18} />}
-              active={activeView === 'tags'}
-              onClick={() => setActiveView('tags')}
-              radius={0}
-            />
-            <NavLink
-              label="Visão Diária"
-              leftSection={<IconCalendar size={18} />}
-              active={activeView === 'daily'}
-              onClick={() => setActiveView('daily')}
-              radius={0}
-            />
-            <NavLink
-              label="Gestor de Demandas"
-              leftSection={<IconClipboardList size={18} />}
-              active={activeView === 'demands'}
-              onClick={() => {
-                setActiveView('demands');
-                setSelectedProjectId(null);
-              }}
-              radius={0}
-            />
-            <NavLink
-              label="Visão Consolidada"
-              leftSection={<IconTable size={18} />}
-              active={activeView === 'consolidated'}
-              onClick={() => {
-                setActiveView('consolidated');
-                setSelectedProjectId(null);
-              }}
-              radius={0}
-            />
-          </Stack>
-          <Divider my="sm" />
-        </AppShell.Section>
-
-          <AppShell.Section grow component={ScrollArea}>
-            <TextInput
-              placeholder="Buscar projetos..."
-              mb="md"
-              leftSection={<IconSearch size={14} />}
-              value={projectSearch}
-              onChange={(e) => setProjectSearch(e.currentTarget.value)}
-              radius={0}
-            />
-            <Group justify="space-between" mb="md" px="xs">
-              <Text fw={700} size="sm" c="dimmed" tt="uppercase">Meus Projetos</Text>
-              <ActionIcon variant="light" color="blue" onClick={() => { setEditingProject(null); setProjectModalOpened(true); }} radius={0}>
-                <IconPlus size={16} />
-              </ActionIcon>
-            </Group>
-            {filteredProjects.map((proj) => (
-              <NavLink
-                key={proj.id}
-                label={proj.name}
-                description={
-                  <Badge 
-                    size="xs" 
-                    variant="filled" 
-                    color={proj.priority === 'alta' ? 'red' : proj.priority === 'média' ? 'yellow' : 'blue'}
-                    radius={0}
-                    styles={{
-                      label: { color: getContrastColor(proj.priority === 'alta' ? '#fa5252' : proj.priority === 'média' ? '#fab005' : '#228be6') }
-                    }}
-                  >
-                    {proj.priority}
-                  </Badge>
-                }
-                active={selectedProjectId === proj.id && activeView === 'projects'}
-                onClick={() => {
-                  setSelectedProjectId(proj.id);
-                  setActiveView('projects');
-                }}
-                leftSection={<IconFolder size={16} />}
-                radius={0}
-                rightSection={
-                  <Menu position="right-start">
-                    <Menu.Target>
-                      <ActionIcon size="sm" onClick={(e) => e.stopPropagation()} radius={0}>
-                        <IconDotsVertical size={14} />
-                      </ActionIcon>
-                    </Menu.Target>
-                    <Menu.Dropdown>
-                      <Menu.Item leftSection={<IconEdit size={14} />} onClick={() => { setEditingProject(proj); setProjectModalOpened(true); }}>Editar</Menu.Item>
-                      <Menu.Item leftSection={<IconTrash size={14} />} color="red" onClick={() => handleDeleteProject(proj.id)}>Excluir</Menu.Item>
-                    </Menu.Dropdown>
-                  </Menu>
-                }
-              />
-            ))}
-          </AppShell.Section>
+      <AppShell.Navbar p="xs" style={{ transition: 'width 0.2s ease', overflow: 'hidden' }}>
         <AppShell.Section>
-          <Divider my="sm" />
-          <Group justify="space-between" px="xs" pb="xs">
-            <Text size="xs" c="dimmed">{user.email}</Text>
-            <ActionIcon variant="subtle" color="red" onClick={logout} title="Sair">
-              <IconLogout size={16} />
+          <Group justify={navbarCollapsed ? 'center' : 'flex-end'} mb="xs" h={30}>
+            <ActionIcon 
+              variant="subtle" 
+              color="gray" 
+              onClick={() => setNavbarCollapsed(!navbarCollapsed)}
+              title={navbarCollapsed ? "Expandir menu" : "Recolher menu"}
+              size="md"
+            >
+              {navbarCollapsed ? <IconLayoutSidebarLeftExpand size={18} /> : <IconLayoutSidebarLeftCollapse size={18} />}
             </ActionIcon>
           </Group>
+        </AppShell.Section>
+
+        <AppShell.Section grow component={ScrollArea}>
+          <Stack gap="xs">
+            {renderNavButton("Dashboard", <IconLayoutDashboard size={18} />, activeView === 'dashboard', () => setActiveView('dashboard'))}
+            {renderNavButton("Tarefas do Departamento", <IconChecks size={18} />, activeView === 'dept_tasks', () => setActiveView('dept_tasks'))}
+            {renderNavButton("Visão Diária", <IconCalendar size={18} />, activeView === 'daily', () => setActiveView('daily'))}
+            {renderNavButton("Projetos", <IconFolder size={18} />, activeView === 'projects_list' || (activeView === 'projects' && !selectedProjectId), () => {
+              setActiveView('projects_list');
+              setSelectedProjectId(null);
+            })}
+            {renderNavButton("Visão Consolidada", <IconTable size={18} />, activeView === 'consolidated', () => {
+              setActiveView('consolidated');
+              setSelectedProjectId(null);
+            })}
+            {renderNavButton("Gestor de Demandas", <IconClipboardList size={18} />, activeView === 'demands', () => {
+              setActiveView('demands');
+              setSelectedProjectId(null);
+            })}
+            {renderNavButton("Desempenho", <IconChartBar size={18} />, activeView === 'desempenho', () => {
+              setActiveView('desempenho');
+              setSelectedProjectId(null);
+            })}
+            {renderNavButton("Fluxos de Trabalho", <IconBinary size={18} />, activeView === 'flows', () => {
+              setActiveView('flows');
+              setSelectedProjectId(null);
+            })}
+            {renderNavButton("Etiquetas", <IconTags size={18} />, activeView === 'tags', () => setActiveView('tags'))}
+          </Stack>
+        </AppShell.Section>
+
+        <AppShell.Section>
+          <Divider my="sm" />
+          {navbarCollapsed ? (
+            <Center pb="xs">
+              <Tooltip label="Sair" position="right" withArrow offset={15} radius={0}>
+                <ActionIcon variant="subtle" color="red" onClick={logout} size="md">
+                  <IconLogout size={16} />
+                </ActionIcon>
+              </Tooltip>
+            </Center>
+          ) : (
+            <Group justify="space-between" px="xs" pb="xs" style={{ overflow: 'hidden', flexWrap: 'nowrap' }}>
+              <Text 
+                size="xs" 
+                c="dimmed" 
+                style={{ 
+                  overflow: 'hidden', 
+                  textOverflow: 'ellipsis', 
+                  whiteSpace: 'nowrap', 
+                  maxWidth: '180px' 
+                }}
+                title={user.email || undefined}
+              >
+                {user.email}
+              </Text>
+              <ActionIcon variant="subtle" color="red" onClick={logout} title="Sair">
+                <IconLogout size={16} />
+              </ActionIcon>
+            </Group>
+          )}
         </AppShell.Section>
       </AppShell.Navbar>
 
@@ -775,6 +978,27 @@ function MainContent() {
               onTaskClick={(task) => { setEditingTask(task); setTaskModalOpened(true); }}
               onProjectClick={(projectId) => { setSelectedProjectId(projectId); setActiveView('projects'); }}
               userId={user.uid}
+            />
+          </Box>
+        ) : activeView === 'dept_tasks' ? (
+          <Box style={{ flex: 1, overflow: 'hidden' }}>
+            <DeptTasks user={user} />
+          </Box>
+        ) : activeView === 'projects_list' ? (
+          <Box style={{ flex: 1, overflow: 'auto' }} p="md">
+            <ProjectList 
+              projects={projects}
+              tasks={tasks}
+              onSelectProject={(projectId) => {
+                setSelectedProjectId(projectId);
+                setActiveView('projects');
+              }}
+              onEditProject={(project) => {
+                setEditingProject(project);
+                setProjectModalOpened(true);
+              }}
+              onDeleteProject={handleDeleteProject}
+              searchTerm={projectSearch}
             />
           </Box>
         ) : activeView === 'demands' ? (
@@ -810,6 +1034,14 @@ function MainContent() {
                 setActiveView('projects');
               }}
             />
+          </Box>
+        ) : activeView === 'flows' ? (
+          <Box style={{ flex: 1, overflow: 'hidden' }} p="md">
+            <FlowManager user={user} />
+          </Box>
+        ) : activeView === 'desempenho' ? (
+          <Box style={{ flex: 1, overflow: 'hidden' }} p="md">
+            <DesempenhoView demands={demands} projects={projects} tasks={tasks} flows={flows} />
           </Box>
         ) : activeView === 'users' ? (
           <Box style={{ flex: 1, overflow: 'auto' }} p="md">
@@ -900,13 +1132,59 @@ function MainContent() {
           </Box>
         ) : selectedProjectId ? (
           <Stack gap="md" style={{ flex: 1, overflow: 'hidden' }} p="md">
-            <Group justify="space-between">
+            <Group justify="space-between" align="center">
               <Box>
-                <Title order={2}>{projects.find(p => p.id === selectedProjectId)?.name}</Title>
+                <Group gap="sm" align="center">
+                  <Title order={2}>{projects.find(p => p.id === selectedProjectId)?.name}</Title>
+                  {(() => {
+                    const proj = projects.find(p => p.id === selectedProjectId);
+                    if (!proj) return null;
+                    const getPriorityProps = (priority: string) => {
+                      switch (priority) {
+                        case 'alta':
+                          return { color: 'red', label: 'ALTA' };
+                        case 'média':
+                          return { color: 'yellow', label: 'MÉDIA' };
+                        case 'baixa':
+                          return { color: 'blue', label: 'BAIXA' };
+                        default:
+                          return { color: 'gray', label: 'OUTRA' };
+                      }
+                    };
+                    const pmProps = getPriorityProps(proj.priority);
+                    return (
+                      <Badge 
+                        size="xs" 
+                        variant="filled" 
+                        color={pmProps.color} 
+                        radius={0}
+                        styles={{
+                          label: { color: getContrastColor(pmProps.color === 'red' ? '#fa5252' : pmProps.color === 'yellow' ? '#fab005' : '#228be6') }
+                        }}
+                      >
+                        Prioridade {pmProps.label}
+                      </Badge>
+                    );
+                  })()}
+                </Group>
               </Box>
-              <Button leftSection={<IconPlus size={18} />} onClick={() => { setEditingTask({ projectId: selectedProjectId } as Task); setTaskModalOpened(true); }} radius={0}>
-                Adicionar Tarefa
-              </Button>
+              <Group gap="xs">
+                <Button 
+                  leftSection={<IconGitBranch size={18} />} 
+                  onClick={() => {
+                    setSelectedWorkflowId('');
+                    setWorkflowStartDate(null);
+                    setWorkflowModalOpened(true);
+                  }} 
+                  color="grape" 
+                  radius={0}
+                >
+                  Vincular a Fluxo
+                </Button>
+                <Button leftSection={<IconPlus size={18} />} onClick={() => { setEditingTask({ projectId: selectedProjectId } as Task); setTaskModalOpened(true); }} radius={0}>
+                  Adicionar Tarefa
+                </Button>
+              </Group>
             </Group>
 
             {/* Main Layout - Horizontal Split */}
@@ -1239,6 +1517,19 @@ function MainContent() {
                                 <Box style={{ flex: 1, minWidth: 0 }}>
                                   <Group gap={4} wrap="nowrap">
                                     <Text fw={600} size="md" truncate>{task.title}</Text>
+                                    {task.isFlowTask && (
+                                      <Badge 
+                                        size="xs" 
+                                        color="grape" 
+                                        variant="filled" 
+                                        radius={0} 
+                                        style={{ height: '18px', flexShrink: 0 }}
+                                        leftSection={<IconGitBranch size={10} />}
+                                        title="Etapa de fluxo vinculada"
+                                      >
+                                        Fluxo
+                                      </Badge>
+                                    )}
                                     <ActionIcon 
                                       variant="subtle" 
                                       size="xs" 
@@ -1383,6 +1674,71 @@ function MainContent() {
           initialTask={editingTask}
           userId={user.uid}
         />
+
+        {/* Workflow Binding Modal */}
+        <Modal
+          opened={workflowModalOpened}
+          onClose={() => setWorkflowModalOpened(false)}
+          title={<Text fw={700}>Vincular Projeto a Fluxo de Trabalho</Text>}
+          radius={0}
+          size="md"
+          centered
+        >
+          <Stack gap="md">
+            <Text size="sm">
+              Selecione um fluxo de trabalho padronizado abaixo para criar automaticamente as etapas correspondentes neste projeto.
+            </Text>
+
+            <Select
+              label="Fluxo de Trabalho"
+              placeholder="Selecionar fluxo"
+              data={flows.map(f => ({ value: f.id, label: f.name }))}
+              value={selectedWorkflowId}
+              onChange={(val) => {
+                setSelectedWorkflowId(val || '');
+              }}
+              required
+              radius={0}
+            />
+
+            <DateInput
+              label="Data de Início do Fluxo (D1)"
+              placeholder="Selecione a data de início"
+              value={workflowStartDate}
+              onChange={setWorkflowStartDate}
+              required
+              radius={0}
+              locale="pt-br"
+            />
+
+            {selectedWorkflowId && (
+              <Paper p="xs" withBorder bg="var(--mantine-color-grape-light)" style={{ borderColor: 'var(--mantine-color-grape-filled)' }}>
+                <Text size="xs" c="grape" fw={600}>
+                  As etapas importadas deste fluxo de trabalho serão fixas (título e prazos não poderão ser alterados mais tarde).
+                </Text>
+                {flows.find(f => f.id === selectedWorkflowId)?.description && (
+                  <Text size="xs" c="dimmed" mt={4}>
+                    Descrição: {flows.find(f => f.id === selectedWorkflowId)?.description}
+                  </Text>
+                )}
+              </Paper>
+            )}
+
+            <Group justify="flex-end" gap="sm" mt="md">
+              <Button variant="default" onClick={() => setWorkflowModalOpened(false)} radius={0}>
+                Cancelar
+              </Button>
+              <Button 
+                color="grape" 
+                onClick={handleBindWorkflow} 
+                radius={0}
+                disabled={!selectedWorkflowId || !workflowStartDate}
+              >
+                Vincular e Importar
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
 
         {/* Debug Data Reset Confirmation Modal */}
         <Modal

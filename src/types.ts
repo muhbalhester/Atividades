@@ -35,6 +35,9 @@ export interface Task {
   progress: number;
   tags: string[];
   parentTaskId?: string;
+  isFlowTask?: boolean;
+  flowTaskId?: string;
+  flowId?: string;
   ownerId: string;
   createdAt: Timestamp;
 }
@@ -78,6 +81,40 @@ export interface Demand {
   seiProcessUrl?: string | null;
   purchases?: string[] | null;
   archived?: boolean | null;
+  finalized?: boolean | null;
+  supplyNotificationDate?: Timestamp | null;
   createdAt: Timestamp;
   updatedAt?: Timestamp | null;
+}
+
+export interface Flow {
+  id: string;
+  name: string;
+  tagId?: string | null;
+  description: string;
+  ownerId: string;
+  createdAt: Timestamp;
+}
+
+export interface FlowTask {
+  id: string;
+  flowId: string;
+  title: string;
+  description: string;
+  startDay: number;
+  endDay: number;
+  tags?: string[];
+  ownerId: string;
+  createdAt: Timestamp;
+}
+
+export interface DepartmentTask {
+  id: string;
+  description: string;
+  tags: string[]; // tag IDs
+  completed: boolean;
+  createdAt: Timestamp;
+  userId: string;
+  userEmail: string;
+  userName?: string;
 }

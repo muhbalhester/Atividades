@@ -27,6 +27,9 @@
         "progress": { "type": "number", "description": "Progress percentage (0-100)" },
         "tags": { "type": "array", "items": { "type": "string" }, "description": "Tags for the task" },
         "parentTaskId": { "type": "string", "description": "The ID of the parent task if this is a subtask" },
+        "isFlowTask": { "type": "boolean", "description": "Whether this task was created from a standardized workflow" },
+        "flowTaskId": { "type": "string", "description": "The ID of the source flow task template" },
+        "flowId": { "type": "string", "description": "The ID of the source flow template" },
         "ownerId": { "type": "string", "description": "The UID of the user who owns this task" },
         "createdAt": { "type": "string", "format": "date-time", "description": "When the task was created" }
       },
@@ -95,9 +98,59 @@
         "addedAt": { "type": "string", "format": "date-time", "description": "When the user was authorized" }
       },
       "required": ["email", "addedAt"]
+    },
+    "Flow": {
+      "title": "Flow",
+      "description": "A workflow template containing sequence tasks",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the flow" },
+        "description": { "type": "string", "description": "The description of the flow" },
+        "ownerId": { "type": "string", "description": "The UID of the user who owns this flow" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the flow was created" }
+      },
+      "required": ["name", "ownerId", "createdAt"]
+    },
+    "FlowTask": {
+      "title": "FlowTask",
+      "description": "A task or stage within a workflow template",
+      "type": "object",
+      "properties": {
+        "flowId": { "type": "string", "description": "The ID of the flow this task belongs to" },
+        "title": { "type": "string", "description": "The title of the task" },
+        "description": { "type": "string", "description": "The description of the task" },
+        "startDay": { "type": "number", "description": "Relative start day of the task" },
+        "endDay": { "type": "number", "description": "Relative end day of the task" },
+        "ownerId": { "type": "string", "description": "The UID of the user who owns this task" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the task was created" }
+      },
+      "required": ["flowId", "title", "startDay", "endDay", "ownerId", "createdAt"]
+    },
+    "DepartmentTask": {
+      "title": "DepartmentTask",
+      "description": "A department task not associated with any project or purchase",
+      "type": "object",
+      "properties": {
+        "description": { "type": "string", "description": "Description of the task, up to 500 characters" },
+        "tags": { "type": "array", "items": { "type": "string" }, "description": "List of associated tag IDs" },
+        "completed": { "type": "boolean", "description": "Whether the task is completed" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the task was created" },
+        "userId": { "type": "string", "description": "UID of the user who created it" },
+        "userEmail": { "type": "string", "description": "Email of the user who created it" },
+        "userName": { "type": "string", "description": "Name of the user who created it" }
+      },
+      "required": ["description", "tags", "completed", "createdAt", "userId", "userEmail"]
     }
   },
   "firestore": {
+    "/flows/{flowId}": {
+      "schema": "Flow",
+      "description": "Collection of workflow templates"
+    },
+    "/flow_tasks/{taskId}": {
+      "schema": "FlowTask",
+      "description": "Collection of tasks within flow templates"
+    },
     "/authorized_users/{email}": {
       "schema": "AuthorizedUser",
       "description": "Emails allowed to log in and manage elements"
@@ -124,6 +177,10 @@
     },
     "/metadata/{metaId}": {
       "description": "Metadata collection"
+    },
+    "/dept_tasks/{taskId}": {
+      "schema": "DepartmentTask",
+      "description": "Collection of department-wide tasks not linked to specific projects"
     }
   }
 }

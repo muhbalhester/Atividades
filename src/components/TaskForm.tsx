@@ -74,6 +74,9 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
       progress: initialTask?.progress || 0,
       tags,
       parentTaskId: initialTask?.parentTaskId || null,
+      isFlowTask: initialTask?.isFlowTask || false,
+      flowTaskId: initialTask?.flowTaskId || null,
+      flowId: initialTask?.flowId || null,
     });
     onClose();
   };
@@ -92,6 +95,15 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
             <Text c="red" size="sm">{error}</Text>
           </Paper>
         )}
+        
+        {initialTask?.isFlowTask && (
+          <Paper p="xs" withBorder style={{ borderColor: '#40c057', backgroundColor: '#ebfbee' }}>
+            <Text c="green" size="xs" fw={600}>
+              Esta é uma tarefa fixa baseada num fluxo de trabalho padronizado. O título, projeto e datas são fixos e não podem ser alterados. Somente descrição e etiquetas são editáveis.
+            </Text>
+          </Paper>
+        )}
+
         <Select
           label="Projeto"
           placeholder="Selecionar projeto"
@@ -100,6 +112,7 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
           onChange={(val) => setProjectId(val || '')}
           required
           radius={0}
+          disabled={!!initialTask?.isFlowTask}
         />
         <TextInput
           label="Título"
@@ -108,6 +121,7 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
           onChange={(e) => setTitle(e.currentTarget.value)}
           required
           radius={0}
+          disabled={!!initialTask?.isFlowTask}
         />
         <Textarea
           label="Descrição"
@@ -126,6 +140,7 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
             required
             radius={0}
             locale="pt-br"
+            disabled={!!initialTask?.isFlowTask}
           />
           <DateInput
             label="Data de Término"
@@ -135,12 +150,13 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
             required
             radius={0}
             locale="pt-br"
+            disabled={!!initialTask?.isFlowTask}
           />
         </Group>
         <MultiSelect
           label="Etiquetas"
           placeholder="Pesquise e selecione etiquetas do cadastro"
-          data={availableTags.map(t => t.name)}
+          data={Array.from(new Set(availableTags.map(t => t.name))) as string[]}
           value={tags}
           onChange={setTags}
           searchable

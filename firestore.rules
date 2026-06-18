@@ -83,6 +83,9 @@ service cloud.firestore {
              (!('progress' in data) || (data.progress is number && data.progress >= 0 && data.progress <= 100)) &&
              (!('tags' in data) || (data.tags is list)) &&
              (!('parentTaskId' in data) || (data.parentTaskId is string || data.parentTaskId == null)) &&
+             (!('isFlowTask' in data) || (data.isFlowTask is bool)) &&
+             (!('flowTaskId' in data) || (data.flowTaskId is string)) &&
+             (!('flowId' in data) || (data.flowId is string)) &&
              data.ownerId is string &&
              data.createdAt is timestamp;
     }
@@ -101,6 +104,35 @@ service cloud.firestore {
              data.purpose is string &&
              (data.registrationDate is timestamp || !('registrationDate' in data)) &&
              (data.createdAt is timestamp || !('createdAt' in data));
+    }
+
+    function isValidFlow(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 20000)) &&
+             (!('tagId' in data) || (data.tagId is string || data.tagId == null)) &&
+             data.ownerId is string &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidFlowTask(data) {
+      return data.flowId is string &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 5000)) &&
+             data.startDay is number &&
+             data.endDay is number &&
+             data.startDay <= data.endDay &&
+             (!('tags' in data) || (data.tags is list)) &&
+             data.ownerId is string &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidDeptTask(data) {
+      return data.description is string && data.description.size() > 0 && data.description.size() <= 600 &&
+             (!('tags' in data) || (data.tags is list)) &&
+             data.completed is bool &&
+             data.userId is string &&
+             data.userEmail is string &&
+             data.createdAt is timestamp;
     }
 
     // ===============================================================
@@ -206,6 +238,54 @@ service cloud.firestore {
     match /authorized_users/{email} {
       allow read: if isAuthorizedUser();
       allow create, update: if isAuthorizedUser() && isValidAuthorizedUser(request.resource.data);
+      allow delete: if isAuthorizedUser();
+    }
+
+    match /flows/{flowId} {
+      allow read: if isAuthorizedUser();
+      allow create: if isAuthorizedUser() && isValidFlow(request.resource.data) && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isAuthorizedUser() && isValidFlow(request.resource.data) && 
+                      request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthorizedUser();
+    }
+
+    match /test_flows/{flowId} {
+      allow read: if isAuthorizedUser();
+      allow create: if isAuthorizedUser() && isValidFlow(request.resource.data) && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isAuthorizedUser() && isValidFlow(request.resource.data) && 
+                      request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthorizedUser();
+    }
+
+    match /flow_tasks/{taskId} {
+      allow read: if isAuthorizedUser();
+      allow create: if isAuthorizedUser() && isValidFlowTask(request.resource.data) && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isAuthorizedUser() && isValidFlowTask(request.resource.data) && 
+                      request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthorizedUser();
+    }
+
+    match /test_flow_tasks/{taskId} {
+      allow read: if isAuthorizedUser();
+      allow create: if isAuthorizedUser() && isValidFlowTask(request.resource.data) && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isAuthorizedUser() && isValidFlowTask(request.resource.data) && 
+                      request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthorizedUser();
+    }
+
+    match /dept_tasks/{taskId} {
+      allow read: if isAuthorizedUser();
+      allow create: if isAuthorizedUser() && isValidDeptTask(request.resource.data) && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthorizedUser() && isValidDeptTask(request.resource.data) && 
+                      request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthorizedUser();
+    }
+
+    match /test_dept_tasks/{taskId} {
+      allow read: if isAuthorizedUser();
+      allow create: if isAuthorizedUser() && isValidDeptTask(request.resource.data) && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthorizedUser() && isValidDeptTask(request.resource.data) && 
+                      request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isAuthorizedUser();
     }
 
