@@ -22,9 +22,10 @@ import {
   Menu,
   Modal,
   SegmentedControl,
-  Textarea
+  Textarea,
+  Popover
 } from '@mantine/core';
-import { IconUpload, IconSearch, IconAlertCircle, IconCheck, IconTrash, IconClipboardList, IconPointFilled, IconClock, IconFilter, IconEdit, IconDeviceFloppy, IconX, IconChevronDown, IconChevronUp, IconNotes, IconExternalLink, IconArchive, IconArchiveOff } from '@tabler/icons-react';
+import { IconUpload, IconSearch, IconAlertCircle, IconCheck, IconTrash, IconClipboardList, IconPointFilled, IconClock, IconFilter, IconEdit, IconDeviceFloppy, IconX, IconChevronDown, IconChevronUp, IconNotes, IconExternalLink, IconArchive, IconArchiveOff, IconHelpCircle } from '@tabler/icons-react';
 import Papa from 'papaparse';
 import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 import { collection, onSnapshot, query, orderBy, doc, Timestamp, deleteDoc, writeBatch, setDoc, updateDoc } from 'firebase/firestore';
@@ -621,6 +622,28 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
               </Button>
             )}
           </FileButton>
+
+          <Popover width={320} position="bottom-end" withArrow shadow="md">
+            <Popover.Target>
+              <ActionIcon variant="light" color="blue" size="lg" radius={0} title="Ajuda sobre as planilhas">
+                <IconHelpCircle size={20} />
+              </ActionIcon>
+            </Popover.Target>
+            <Popover.Dropdown p="xs">
+              <Text size="xs" style={{ lineHeight: 1.5 }}>
+                A planilha de <strong>Sincronização de Demandas</strong> é baixada da tela <strong>Demandas &gt; Consultar/Cadastrar</strong>.
+              </Text>
+              <Text size="xs" mt="xs" style={{ lineHeight: 1.5 }}>
+                A planilha de <strong>sincronização de Compras</strong> é baixada na tela <strong>Demandas &gt; Consultar Itens</strong>.
+              </Text>
+              <Text size="xs" mt="xs" style={{ lineHeight: 1.5 }}>
+                E a planilha de <strong>sincronização de Notificações</strong> é baixada em <strong>Compra &gt; Notificação de Fornecimento</strong>.
+              </Text>
+              <Text size="xs" mt="xs" fw={500} style={{ lineHeight: 1.5 }}>
+                Todas através do <strong>Sistema Administrativo</strong>.
+              </Text>
+            </Popover.Dropdown>
+          </Popover>
         </Group>
       </Group>
 
