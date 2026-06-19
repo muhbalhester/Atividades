@@ -23,13 +23,14 @@ import {
   Modal,
   SegmentedControl,
   Textarea,
-  Popover
+  Popover,
+  Select
 } from '@mantine/core';
 import { IconUpload, IconSearch, IconAlertCircle, IconCheck, IconTrash, IconClipboardList, IconPointFilled, IconClock, IconFilter, IconEdit, IconDeviceFloppy, IconX, IconChevronDown, IconChevronUp, IconNotes, IconExternalLink, IconArchive, IconArchiveOff, IconHelpCircle } from '@tabler/icons-react';
 import Papa from 'papaparse';
 import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 import { collection, onSnapshot, query, orderBy, doc, Timestamp, deleteDoc, writeBatch, setDoc, updateDoc } from 'firebase/firestore';
-import { Demand } from '../types';
+import { Demand, Priority } from '../types';
 import { dayjs, getNowTimestampSP, parseCSVDateSP, formatDateTimeSP } from '../utils';
 
 interface SyncMetadata {
@@ -50,6 +51,8 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string[]>(['Para compras']);
   const [typeFilter, setTypeFilter] = useState<string[]>(['Compra']);
+  const [priorityFilter, setPriorityFilter] = useState<string[]>([]);
+  const [sortBy, setSortBy] = useState<string>('date_desc');
   const [projectAssociationFilter, setProjectAssociationFilter] = useState<string>('all');
   const [purchasesFilter, setPurchasesFilter] = useState<string>('all');
   const [onlyChangedToBuying, setOnlyChangedToBuying] = useState(false);
@@ -185,6 +188,18 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
         updatedAt: getNowTimestampSP()
       });
       setEditingSeiId(null);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `demands/${demandId}`);
+    }
+  };
+
+  const handleSavePriority = async (demandId: string, priority: Priority | null) => {
+    try {
+      const safeId = demandId.replace(/\//g, '_');
+      await updateDoc(doc(db, getColName('demands'), safeId), {
+        priority: priority || null,
+        updatedAt: getNowTimestampSP()
+      });
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `demands/${demandId}`);
     }
@@ -585,8 +600,58 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
       return dType.toLowerCase() === t.toLowerCase();
     });
 
-    return matchesSearch && matchesStatus && matchesProject && matchesChanged && matchesPurchases && matchesType;
+    const matchesPriority = priorityFilter.length === 0 || priorityFilter.some(p => {
+      if (p === 'none') {
+        return !d.priority;
+      }
+      return d.priority === p;
+    });
+
+    return matchesSearch && matchesStatus && matchesProject && matchesChanged && matchesPurchases && matchesType && matchesPriority;
   });
+
+  const sortedDemands = useMemo(() => {
+    return [...filteredDemands].sort((a, b) => {
+      if (sortBy === 'date_desc') {
+        const timeA = a.registrationDate?.toMillis() || 0;
+        const timeB = b.registrationDate?.toMillis() || 0;
+        return timeB - timeA;
+      }
+      if (sortBy === 'date_asc') {
+        const timeA = a.registrationDate?.toMillis() || 0;
+        const timeB = b.registrationDate?.toMillis() || 0;
+        return timeA - timeB;
+      }
+      
+      const priorityWeights: Record<string, number> = {
+        'alta': 3,
+        'média': 2,
+        'baixa': 1,
+      };
+
+      const weightA = a.priority ? priorityWeights[a.priority] || 0 : 0;
+      const weightB = b.priority ? priorityWeights[b.priority] || 0 : 0;
+
+      if (sortBy === 'priority_desc') {
+        if (weightB !== weightA) {
+          return weightB - weightA;
+        }
+        const timeA = a.registrationDate?.toMillis() || 0;
+        const timeB = b.registrationDate?.toMillis() || 0;
+        return timeB - timeA;
+      }
+      if (sortBy === 'priority_asc') {
+        if (weightA !== weightB) {
+          return weightA - weightB;
+        }
+        const timeA = a.registrationDate?.toMillis() || 0;
+        const timeB = b.registrationDate?.toMillis() || 0;
+        return timeB - timeA;
+      }
+
+      return 0;
+    });
+  }, [filteredDemands, sortBy]);
 
   return (
     <Stack gap="md" style={{ height: '100%', overflow: 'hidden' }}>
@@ -762,6 +827,58 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
             )}
           </Menu.Dropdown>
         </Menu>
+        
+        <Menu closeOnItemClick={false} shadow="md" width={220}>
+          <Menu.Target>
+            <Button 
+              variant="default" 
+              radius={0} 
+              style={{ width: 180, justifyContent: 'space-between' }}
+              rightSection={<IconFilter size={14} style={{ opacity: 0.5 }} />}
+            >
+              <Group gap="xs" wrap="nowrap" style={{ overflow: 'hidden' }}>
+                <Text size="sm" truncate>
+                  {priorityFilter.length === 0 ? 'Todas as Prioridades' : 
+                   priorityFilter.length === 1 ? `Prioridade: ${priorityFilter[0] === 'none' ? 'Sem Prioridade' : priorityFilter[0].toUpperCase()}` :
+                   `${priorityFilter.length} prioridades`}
+                </Text>
+              </Group>
+            </Button>
+          </Menu.Target>
+          <Menu.Dropdown p="xs">
+            <Text size="xs" fw={700} mb="xs" c="dimmed">FILTRAR PRIORIDADE</Text>
+            <Checkbox.Group value={priorityFilter} onChange={setPriorityFilter}>
+              <Stack gap="xs">
+                <Checkbox value="alta" label="ALTA" radius={0} size="sm" color="red" />
+                <Checkbox value="média" label="MÉDIA" radius={0} size="sm" color="yellow" />
+                <Checkbox value="baixa" label="BAIXA" radius={0} size="sm" color="blue" />
+                <Checkbox value="none" label="SEM PRIORIDADE" radius={0} size="sm" color="gray" />
+              </Stack>
+            </Checkbox.Group>
+            {priorityFilter.length > 0 && (
+              <>
+                <Divider my="xs" />
+                <Button variant="subtle" size="compact-xs" fullWidth onClick={() => setPriorityFilter([])} radius={0}>
+                  Limpar Filtros
+                </Button>
+              </>
+            )}
+          </Menu.Dropdown>
+        </Menu>
+
+        <Select
+          radius={0}
+          placeholder="Classificar por"
+          data={[
+            { value: 'date_desc', label: 'Mais Recentes' },
+            { value: 'date_asc', label: 'Mais Antigas' },
+            { value: 'priority_desc', label: 'Maior Prioridade' },
+            { value: 'priority_asc', label: 'Menor Prioridade' },
+          ]}
+          value={sortBy}
+          onChange={(val) => setSortBy(val || 'date_desc')}
+          style={{ width: 160 }}
+        />
         <Box style={{ display: 'flex', alignItems: 'center', alignSelf: 'center', height: 36 }}>
           <SegmentedControl
             value={projectAssociationFilter}
@@ -816,11 +933,11 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
         <ScrollArea h="100%">
           {loading ? (
             <Center p="xl"><Loader /></Center>
-          ) : filteredDemands.length === 0 ? (
+          ) : sortedDemands.length === 0 ? (
             <Center p="xl"><Text c="dimmed">Nenhuma demanda encontrada.</Text></Center>
           ) : (
             <Stack gap={0} p={0}>
-              {filteredDemands.map((demand, index) => {
+              {sortedDemands.map((demand, index) => {
                 const isNewInSync = syncMeta && demand.lastSyncId === syncMeta.lastSyncId && demand.lastUpdateType === 'new';
                 const isUpdatedInSync = syncMeta && demand.lastSyncId === syncMeta.lastSyncId && demand.lastUpdateType === 'updated';
                 const statusChangedToBuying = demand.status === 'Para compras' && 
@@ -834,7 +951,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                     key={demand.id} 
                     p="sm" 
                     style={{ 
-                      borderBottom: index < filteredDemands.length - 1 ? '1px solid var(--mantine-color-default-border)' : 'none',
+                      borderBottom: index < sortedDemands.length - 1 ? '1px solid var(--mantine-color-default-border)' : 'none',
                       backgroundColor: isNewInSync ? 'rgba(64, 192, 87, 0.05)' : isUpdatedInSync ? 'rgba(34, 139, 230, 0.05)' : index % 2 === 0 ? 'transparent' : 'rgba(0,0,0,0.02)',
                       cursor: 'pointer',
                       transition: 'background-color 0.2s ease'
@@ -850,6 +967,26 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                         <Group gap="xs">
                           {isExpanded ? <IconChevronUp size={16} color="gray" /> : <IconChevronDown size={16} color="gray" />}
                           <Text fw={700} size="sm" c="blue">#{demand.id}</Text>
+                          {demand.priority && (() => {
+                            const getPriorityColor = (p: string) => {
+                              switch (p) {
+                                case 'alta': return 'red';
+                                case 'média': return 'yellow';
+                                case 'baixa': return 'blue';
+                                default: return 'gray';
+                              }
+                            };
+                            return (
+                              <Badge 
+                                size="xs" 
+                                variant="filled" 
+                                color={getPriorityColor(demand.priority)} 
+                                radius={0}
+                              >
+                                {demand.priority.toUpperCase()}
+                              </Badge>
+                            );
+                          })()}
                           <Divider orientation="vertical" />
                           <Text fw={600} size="sm">{demand.requester}</Text>
                           <Badge size="xs" variant="filled" color={demand.status.toLowerCase() === 'finalizada' ? 'emerald' : 'gray'} radius={0}>{demand.status}</Badge>
@@ -998,6 +1135,23 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                         <Divider label="Detalhes Adicionais" labelPosition="center" color="rgba(0,0,0,0.05)" />
                         
                         <Group gap="xl">
+                          <Stack gap={2} onClick={(e) => e.stopPropagation()}>
+                            <Text size="xs" c="dimmed" fw={700}>PRIORIDADE</Text>
+                            <Select
+                              size="xs"
+                              placeholder="Sem prioridade"
+                              clearable
+                              data={[
+                                { value: 'baixa', label: 'Baixa' },
+                                { value: 'média', label: 'Média' },
+                                { value: 'alta', label: 'Alta' },
+                              ]}
+                              value={demand.priority || null}
+                              onChange={(val) => handleSavePriority(demand.id, val as Priority | null)}
+                              radius={0}
+                              style={{ width: 130 }}
+                            />
+                          </Stack>
                           <Stack gap={2}>
                             <Text size="xs" c="dimmed" fw={700}>CENTRO GERENCIAL</Text>
                             <Text size="sm">{demand.managerCenter || '-'}</Text>

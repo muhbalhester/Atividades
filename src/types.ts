@@ -83,6 +83,7 @@ export interface Demand {
   archived?: boolean | null;
   finalized?: boolean | null;
   supplyNotificationDate?: Timestamp | null;
+  priority?: Priority | null;
   createdAt: Timestamp;
   updatedAt?: Timestamp | null;
 }
