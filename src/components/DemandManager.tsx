@@ -743,7 +743,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
         </Alert>
       )}
 
-      <Group gap="sm" align="flex-end">
+      <Group gap="sm" align="flex-end" style={{ width: '100%' }}>
         <TextInput
           placeholder="Buscar por número, requisitante ou finalidade..."
           leftSection={<IconSearch size={16} />}
@@ -865,7 +865,9 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
             )}
           </Menu.Dropdown>
         </Menu>
+      </Group>
 
+      <Group gap="sm" align="center" wrap="wrap" style={{ width: '100%' }}>
         <Select
           radius={0}
           placeholder="Classificar por"
@@ -877,14 +879,14 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
           ]}
           value={sortBy}
           onChange={(val) => setSortBy(val || 'date_desc')}
-          style={{ width: 160 }}
+          style={{ width: 180 }}
         />
-        <Box style={{ display: 'flex', alignItems: 'center', alignSelf: 'center', height: 36 }}>
+        <Box style={{ display: 'flex', alignItems: 'center', height: 36 }}>
           <SegmentedControl
             value={projectAssociationFilter}
             onChange={setProjectAssociationFilter}
             data={[
-              { label: 'Todas', value: 'all' },
+              { label: 'Todos Proj.', value: 'all' },
               { label: 'C/ Projeto', value: 'linked' },
               { label: 'S/ Projeto', value: 'unlinked' },
             ]}
@@ -892,12 +894,12 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
             size="xs"
           />
         </Box>
-        <Box style={{ display: 'flex', alignItems: 'center', alignSelf: 'center', height: 36 }}>
+        <Box style={{ display: 'flex', alignItems: 'center', height: 36 }}>
           <SegmentedControl
             value={purchasesFilter}
             onChange={setPurchasesFilter}
             data={[
-              { label: 'Todas', value: 'all' },
+              { label: 'Todas Compras', value: 'all' },
               { label: 'C/ Compras', value: 'has_purchases' },
               { label: 'S/ Compras', value: 'no_purchases' },
             ]}
@@ -905,7 +907,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
             size="xs"
           />
         </Box>
-        <Box style={{ display: 'flex', alignItems: 'center', alignSelf: 'center', height: 36 }}>
+        <Box style={{ display: 'flex', alignItems: 'center', height: 36 }}>
           <Switch
             label="MUDOU P/ COMPRAS"
             checked={onlyChangedToBuying}
@@ -916,7 +918,7 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
             styles={{ label: { fontSize: '11px', fontWeight: 700 } }}
           />
         </Box>
-        <Box style={{ display: 'flex', alignItems: 'center', alignSelf: 'center', height: 36 }}>
+        <Box style={{ display: 'flex', alignItems: 'center', height: 36 }}>
           <Switch
             label="EXIBIR APENAS ARQUIVADAS"
             checked={showArchived}
