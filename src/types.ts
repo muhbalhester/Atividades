@@ -23,6 +23,7 @@ export interface Project {
   seiProcessUrl?: string | null;
   ownerId: string;
   createdAt: Timestamp;
+  archived?: boolean;
 }
 
 export interface Task {

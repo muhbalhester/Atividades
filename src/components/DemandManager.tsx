@@ -26,11 +26,11 @@ import {
   Popover,
   Select
 } from '@mantine/core';
-import { IconUpload, IconSearch, IconAlertCircle, IconCheck, IconTrash, IconClipboardList, IconPointFilled, IconClock, IconFilter, IconEdit, IconDeviceFloppy, IconX, IconChevronDown, IconChevronUp, IconNotes, IconExternalLink, IconArchive, IconArchiveOff, IconHelpCircle } from '@tabler/icons-react';
+import { IconUpload, IconSearch, IconAlertCircle, IconCheck, IconTrash, IconClipboardList, IconPointFilled, IconClock, IconFilter, IconEdit, IconDeviceFloppy, IconX, IconChevronDown, IconChevronUp, IconNotes, IconExternalLink, IconArchive, IconArchiveOff, IconHelpCircle, IconFolderPlus, IconLink } from '@tabler/icons-react';
 import Papa from 'papaparse';
 import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 import { collection, onSnapshot, query, orderBy, doc, Timestamp, deleteDoc, writeBatch, setDoc, updateDoc } from 'firebase/firestore';
-import { Demand, Priority } from '../types';
+import { Demand, Priority, Project } from '../types';
 import { dayjs, getNowTimestampSP, parseCSVDateSP, formatDateTimeSP } from '../utils';
 
 interface SyncMetadata {
@@ -40,9 +40,17 @@ interface SyncMetadata {
 
 interface DemandManagerProps {
   onNavigateToProject?: (projectId: string) => void;
+  projects?: Project[];
+  onAssociateDemandToProject?: (demandId: string, projectId: string) => Promise<void>;
+  onCreateProjectWithDemand?: (demandId: string) => void;
 }
 
-export default function DemandManager({ onNavigateToProject }: DemandManagerProps) {
+export default function DemandManager({ 
+  onNavigateToProject,
+  projects = [],
+  onAssociateDemandToProject,
+  onCreateProjectWithDemand
+}: DemandManagerProps) {
   const env = useDbEnv();
   const [demands, setDemands] = useState<Demand[]>([]);
   const [syncMeta, setSyncMeta] = useState<SyncMetadata | null>(null);
@@ -68,6 +76,9 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
   const [driveDraft, setDriveDraft] = useState('');
   const [editingSeiId, setEditingSeiId] = useState<string | null>(null);
   const [seiDraft, setSeiDraft] = useState('');
+  const [associateModalOpened, setAssociateModalOpened] = useState(false);
+  const [selectedDemandForAssociation, setSelectedDemandForAssociation] = useState<Demand | null>(null);
+  const [selectedProjectIdForAssociation, setSelectedProjectIdForAssociation] = useState<string | null>(null);
 
   const availableTypes = useMemo(() => {
     const typesSet = new Set<string>();
@@ -1053,6 +1064,38 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                       </Stack>
                       
                       <Group gap={4}>
+                        {!demand.projectId && (
+                          <>
+                            <Tooltip label="Vincular a projeto existente">
+                              <ActionIcon 
+                                variant="subtle" 
+                                color="blue" 
+                                radius={0}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedDemandForAssociation(demand);
+                                  setSelectedProjectIdForAssociation(null);
+                                  setAssociateModalOpened(true);
+                                }}
+                              >
+                                <IconLink size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                            <Tooltip label="Criar projeto a partir desta demanda">
+                              <ActionIcon 
+                                variant="subtle" 
+                                color="teal" 
+                                radius={0}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onCreateProjectWithDemand?.(demand.id);
+                                }}
+                              >
+                                <IconFolderPlus size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                          </>
+                        )}
                         <Tooltip label={demand.archived ? "Desarquivar demanda" : "Arquivar demanda"}>
                           <ActionIcon 
                             variant="subtle" 
@@ -1375,6 +1418,65 @@ export default function DemandManager({ onNavigateToProject }: DemandManagerProp
                 : demandToDelete?.archived 
                   ? "Desarquivar" 
                   : "Arquivar"}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal
+        opened={associateModalOpened}
+        onClose={() => {
+          setAssociateModalOpened(false);
+          setSelectedDemandForAssociation(null);
+          setSelectedProjectIdForAssociation(null);
+        }}
+        title={<Text fw={700}>Adicionar Demanda a Projeto Existente</Text>}
+        radius={0}
+        size="md"
+        centered
+      >
+        <Stack gap="md">
+          <Text size="sm" c="dimmed">
+            Selecione o projeto ao qual deseja associar a demanda <strong>#{selectedDemandForAssociation?.id}</strong>.
+          </Text>
+          
+          <Select
+            label="Projeto"
+            placeholder="Selecione um projeto"
+            data={(projects || [])
+              .filter(p => !p.archived)
+              .map(p => ({ value: p.id, label: p.name }))}
+            value={selectedProjectIdForAssociation}
+            onChange={setSelectedProjectIdForAssociation}
+            searchable
+            radius={0}
+          />
+          
+          <Group justify="flex-end" mt="md">
+            <Button 
+              variant="subtle" 
+              onClick={() => {
+                setAssociateModalOpened(false);
+                setSelectedDemandForAssociation(null);
+                setSelectedProjectIdForAssociation(null);
+              }}
+              radius={0}
+            >
+              Cancelar
+            </Button>
+            <Button
+              disabled={!selectedProjectIdForAssociation}
+              onClick={async () => {
+                if (selectedDemandForAssociation && selectedProjectIdForAssociation && onAssociateDemandToProject) {
+                  await onAssociateDemandToProject(selectedDemandForAssociation.id, selectedProjectIdForAssociation);
+                  setAssociateModalOpened(false);
+                  setSelectedDemandForAssociation(null);
+                  setSelectedProjectIdForAssociation(null);
+                }
+              }}
+              radius={0}
+            >
+              Confirmar
             </Button>
           </Group>
         </Stack>

@@ -456,6 +456,47 @@ function MainContent() {
     }
   };
 
+  const handleAssociateDemandToProject = async (demandId: string, projectId: string) => {
+    try {
+      const batch = writeBatch(db);
+      const demandRef = doc(db, getColName('demands'), demandId.replace(/\//g, '_'));
+
+      // Find current demand to check if it already belongs to a project
+      const demand = demands.find(d => d.id === demandId);
+      if (demand && demand.projectId && demand.projectId !== projectId) {
+        // Remove from old project
+        const oldProject = projects.find(p => p.id === demand.projectId);
+        if (oldProject) {
+          const oldProjectRef = doc(db, getColName('projects'), oldProject.id);
+          const updatedOldDemandIds = (oldProject.demandIds || []).filter(id => id !== demandId);
+          batch.update(oldProjectRef, { demandIds: updatedOldDemandIds });
+        }
+      }
+
+      // Add to new project
+      const newProject = projects.find(p => p.id === projectId);
+      if (newProject) {
+        const newProjectRef = doc(db, getColName('projects'), projectId);
+        const currentDemandIds = newProject.demandIds || [];
+        if (!currentDemandIds.includes(demandId)) {
+          batch.update(newProjectRef, { demandIds: [...currentDemandIds, demandId] });
+        }
+      }
+
+      // Update demand itself
+      batch.update(demandRef, { projectId: projectId });
+
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `demands/${demandId}`);
+    }
+  };
+
+  const handleCreateProjectWithDemand = (demandId: string) => {
+    setEditingProject({ demandIds: [demandId] } as any);
+    setProjectModalOpened(true);
+  };
+
   const handleDeleteProject = async (id: string) => {
     try {
       await deleteDoc(doc(db, getColName('projects'), id));
@@ -1003,10 +1044,15 @@ function MainContent() {
           </Box>
         ) : activeView === 'demands' ? (
           <Box style={{ flex: 1, overflow: 'hidden' }} p="md">
-            <DemandManager onNavigateToProject={(id) => {
-              setSelectedProjectId(id);
-              setActiveView('projects');
-            }} />
+            <DemandManager 
+              onNavigateToProject={(id) => {
+                setSelectedProjectId(id);
+                setActiveView('projects');
+              }}
+              projects={projects}
+              onAssociateDemandToProject={handleAssociateDemandToProject}
+              onCreateProjectWithDemand={handleCreateProjectWithDemand}
+            />
           </Box>
         ) : activeView === 'tags' ? (
           <Box style={{ flex: 1, overflow: 'auto' }}>
@@ -1153,22 +1199,53 @@ function MainContent() {
                     };
                     const pmProps = getPriorityProps(proj.priority);
                     return (
-                      <Badge 
-                        size="xs" 
-                        variant="filled" 
-                        color={pmProps.color} 
-                        radius={0}
-                        styles={{
-                          label: { color: getContrastColor(pmProps.color === 'red' ? '#fa5252' : pmProps.color === 'yellow' ? '#fab005' : '#228be6') }
-                        }}
-                      >
-                        Prioridade {pmProps.label}
-                      </Badge>
+                      <Group gap="xs" align="center">
+                        <Badge 
+                          size="xs" 
+                          variant="filled" 
+                          color={pmProps.color} 
+                          radius={0}
+                          styles={{
+                            label: { color: getContrastColor(pmProps.color === 'red' ? '#fa5252' : pmProps.color === 'yellow' ? '#fab005' : '#228be6') }
+                          }}
+                        >
+                          Prioridade {pmProps.label}
+                        </Badge>
+                        {proj.archived && (
+                          <Badge size="xs" variant="outline" color="gray" radius={0}>
+                            ARQUIVADO
+                          </Badge>
+                        )}
+                      </Group>
                     );
                   })()}
                 </Group>
               </Box>
-              <Group gap="xs">
+              <Group gap="xs" align="center">
+                {(() => {
+                  const proj = projects.find(p => p.id === selectedProjectId);
+                  if (!proj) return null;
+                  return (
+                    <Switch
+                      label="Arquivar Projeto"
+                      checked={!!proj.archived}
+                      onChange={async (event) => {
+                        await handleUpdateProject({ archived: event.currentTarget.checked }, selectedProjectId!);
+                      }}
+                      size="sm"
+                      mr="xs"
+                      radius={0}
+                      styles={{
+                        track: { borderRadius: 0 },
+                        thumb: { 
+                          borderRadius: 0,
+                          borderWidth: '0px',
+                          backgroundColor: 'var(--mantine-color-white)'
+                        }
+                      }}
+                    />
+                  );
+                })()}
                 <Button 
                   leftSection={<IconGitBranch size={18} />} 
                   onClick={() => {
@@ -1649,8 +1726,19 @@ function MainContent() {
 
         <ProjectForm 
           opened={projectModalOpened} 
-          onClose={() => setProjectModalOpened(false)} 
-          onSubmit={editingProject ? handleUpdateProject : handleAddProject}
+          onClose={() => {
+            setProjectModalOpened(false);
+            setEditingProject(null);
+          }} 
+          onSubmit={async (data) => {
+            if (editingProject && editingProject.id) {
+              await handleUpdateProject(data);
+            } else {
+              await handleAddProject(data);
+            }
+            setProjectModalOpened(false);
+            setEditingProject(null);
+          }}
           initialProject={editingProject}
         />
 

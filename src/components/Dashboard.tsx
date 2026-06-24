@@ -59,15 +59,21 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
 
   const overdueTasks = useMemo(() => {
     const now = getNowSP();
-    return tasks.filter(t => t.progress < 100 && t.endDate.toDate() < now);
-  }, [tasks]);
+    const nonArchivedProjectIds = new Set(
+      projects.filter(p => p.archived !== true).map(p => p.id)
+    );
+    return tasks.filter(t => t.progress < 100 && t.endDate.toDate() < now && nonArchivedProjectIds.has(t.projectId));
+  }, [tasks, projects]);
 
   const recentUpdates = useMemo(() => {
     const fiveDaysAgo = dayjs().subtract(5, 'days').toDate();
+    const nonArchivedProjectIds = new Set(
+      projects.filter(p => p.archived !== true).map(p => p.id)
+    );
     return comments
-      .filter(c => c.createdAt.toDate() >= fiveDaysAgo)
+      .filter(c => c.createdAt.toDate() >= fiveDaysAgo && nonArchivedProjectIds.has(c.projectId))
       .sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime());
-  }, [comments]);
+  }, [comments, projects]);
 
   useEffect(() => {
     if (!userId) return;
@@ -108,18 +114,22 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
   const rows = useMemo(() => {
     const groups: { [key: string]: { name: string, tasks: Task[] } } = {};
 
+    const activeProjects = projects.filter(p => p.archived !== true);
+    const activeProjectIds = new Set(activeProjects.map(p => p.id));
+    const activeTasks = tasks.filter(t => activeProjectIds.has(t.projectId));
+
     if (viewMode === 'process') {
-      projects.forEach(p => {
-        groups[p.id] = { name: p.name, tasks: tasks.filter(t => t.projectId === p.id) };
+      activeProjects.forEach(p => {
+        groups[p.id] = { name: p.name, tasks: activeTasks.filter(t => t.projectId === p.id) };
       });
     } else {
-      // Get all unique tags
-      const allTags = Array.from(new Set(tasks.flatMap(t => t.tags)));
+      // Get all unique tags from active tasks
+      const allTags = Array.from(new Set(activeTasks.flatMap(t => t.tags)));
       allTags.forEach(tag => {
-        groups[tag] = { name: tag, tasks: tasks.filter(t => t.tags.includes(tag)) };
+        groups[tag] = { name: tag, tasks: activeTasks.filter(t => t.tags.includes(tag)) };
       });
       // Handle tasks with no tags
-      const noTagTasks = tasks.filter(t => t.tags.length === 0);
+      const noTagTasks = activeTasks.filter(t => t.tags.length === 0);
       if (noTagTasks.length > 0) {
         groups['no-tag'] = { name: 'Sem Etiqueta', tasks: noTagTasks };
       }

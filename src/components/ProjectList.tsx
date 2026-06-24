@@ -1,3 +1,4 @@
+import React, { useState } from 'react';
 import { 
   SimpleGrid, 
   Card, 
@@ -23,7 +24,9 @@ import {
   IconClipboardList, 
   IconCheck,
   IconAlertCircle,
-  IconFolderFilled
+  IconFolderFilled,
+  IconArchive,
+  IconArchiveOff
 } from '@tabler/icons-react';
 import { Project, Task, Priority } from '../types';
 import { getContrastColor } from '../utils';
@@ -47,12 +50,17 @@ export default function ProjectList({
   searchTerm
 }: ProjectListProps) {
   const { colorScheme } = useMantineColorScheme();
+  const [showArchived, setShowArchived] = useState(false);
 
-  // Filter projects based on global search term in the header
-  const filtered = projects.filter(p => 
-    p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (p.description && p.description.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+  // Filter projects based on global search term in the header & archive status
+  const filtered = projects.filter(p => {
+    const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (p.description && p.description.toLowerCase().includes(searchTerm.toLowerCase()));
+    
+    const matchesArchive = showArchived ? true : p.archived !== true;
+
+    return matchesSearch && matchesArchive;
+  });
 
   // Return background/color based on priority
   const getPriorityProps = (priority: Priority) => {
@@ -78,6 +86,16 @@ export default function ProjectList({
           </Text>
         </Box>
         <Group>
+          <Button 
+            variant="light" 
+            color={showArchived ? "blue" : "gray"} 
+            size="xs" 
+            radius={0}
+            leftSection={showArchived ? <IconArchiveOff size={14} /> : <IconArchive size={14} />}
+            onClick={() => setShowArchived(!showArchived)}
+          >
+            {showArchived ? "Ocultar Arquivados" : "Exibir Arquivados"}
+          </Button>
           <Badge size="md" variant="light" radius={0}>
             Total: {filtered.length} {filtered.length === 1 ? 'projeto' : 'projetos'}
           </Badge>
@@ -165,6 +183,12 @@ export default function ProjectList({
                     >
                       Prioridade {pmProps.label}
                     </Badge>
+
+                    {proj.archived && (
+                      <Badge size="xs" variant="outline" color="gray" radius={0}>
+                        ARQUIVADO
+                      </Badge>
+                    )}
 
                     {proj.demandIds && proj.demandIds.length > 0 && (
                       <Badge size="xs" variant="light" color="cyan" radius={0} leftSection={<IconClipboardList size={10} />}>
