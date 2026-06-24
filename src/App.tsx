@@ -540,9 +540,9 @@ function MainContent() {
     if (!user) return;
     try {
       const { id, ...cleanData } = data;
-      // Also remove any other key that might have an undefined value to avoid Firestore errors
+      // Remove any other key that might have an undefined or null value to avoid Firestore errors
       const sanitizedData = Object.fromEntries(
-        Object.entries(cleanData).filter(([_, v]) => v !== undefined)
+        Object.entries(cleanData).filter(([_, v]) => v !== undefined && v !== null)
       );
       await addDoc(collection(db, getColName('tasks')), {
         ...sanitizedData,

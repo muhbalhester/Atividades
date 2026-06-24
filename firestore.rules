@@ -84,8 +84,8 @@ service cloud.firestore {
              (!('tags' in data) || (data.tags is list)) &&
              (!('parentTaskId' in data) || (data.parentTaskId is string || data.parentTaskId == null)) &&
              (!('isFlowTask' in data) || (data.isFlowTask is bool)) &&
-             (!('flowTaskId' in data) || (data.flowTaskId is string)) &&
-             (!('flowId' in data) || (data.flowId is string)) &&
+             (!('flowTaskId' in data) || (data.flowTaskId is string || data.flowTaskId == null)) &&
+             (!('flowId' in data) || (data.flowId is string || data.flowId == null)) &&
              data.ownerId is string &&
              data.createdAt is timestamp;
     }
