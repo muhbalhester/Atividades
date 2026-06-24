@@ -585,11 +585,12 @@ export default function DemandManager({
     
     const matchesStatus = statusFilter.length === 0 || statusFilter.some(s => d.status.toLowerCase() === s.toLowerCase());
     
+    const isProjectLinked = !!(d.projectId && projects.some(p => p.id === d.projectId));
     let matchesProject = true;
     if (projectAssociationFilter === 'linked') {
-      matchesProject = !!d.projectId;
+      matchesProject = isProjectLinked;
     } else if (projectAssociationFilter === 'unlinked') {
-      matchesProject = !d.projectId;
+      matchesProject = !isProjectLinked;
     }
 
     let matchesChanged = true;
@@ -958,6 +959,7 @@ export default function DemandManager({
                                               syncMeta && demand.lastSyncId === syncMeta.lastSyncId;
                 const isExpanded = expandedDemandId === demand.id;
                 const isEditing = editingDemandId === demand.id;
+                const isProjectLinked = !!(demand.projectId && projects.some(p => p.id === demand.projectId));
 
                 return (
                   <Box 
@@ -1031,7 +1033,7 @@ export default function DemandManager({
                               {demand.purchases.length} {demand.purchases.length === 1 ? 'Compra' : 'Compras'}
                             </Badge>
                           )}
-                          {demand.projectId && (
+                          {isProjectLinked && (
                             <Badge 
                               size="xs" 
                               variant="filled" 
@@ -1064,7 +1066,7 @@ export default function DemandManager({
                       </Stack>
                       
                       <Group gap={4}>
-                        {!demand.projectId && (
+                        {!isProjectLinked && (
                           <>
                             <Tooltip label="Vincular a projeto existente">
                               <ActionIcon 

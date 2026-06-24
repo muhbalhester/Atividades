@@ -95,7 +95,7 @@ import {
   getDocs,
   enableNetwork
 } from 'firebase/firestore';
-import { Project, Task, Tag, GanttTask, ProjectComment, Demand, Flow, FlowTask } from './types';
+import { Project, Task, Tag, GanttTask, ProjectComment, Demand, Flow, FlowTask, Priority } from './types';
 import CustomTimeline from './components/CustomTimeline';
 import Comments from './components/Comments';
 import ProjectForm from './components/ProjectForm';
@@ -221,6 +221,10 @@ function MainContent() {
   const [demandSelectorOpened, setDemandSelectorOpened] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [editTitlePriorityModalOpened, setEditTitlePriorityModalOpened] = useState(false);
+  const [editProjTitle, setEditProjTitle] = useState('');
+  const [editProjPriority, setEditProjPriority] = useState<Priority>('média');
+  const [confirmDeleteProjectModalOpened, setConfirmDeleteProjectModalOpened] = useState(false);
 
   // Standard Workflows state
   const [flows, setFlows] = useState<Flow[]>([]);
@@ -298,9 +302,12 @@ function MainContent() {
     const unsubscribeProjects = onSnapshot(projectsQuery, (snapshot) => {
       const projs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Project));
       setProjects(projs);
-      if (projs.length > 0 && !selectedProjectId) {
-        setSelectedProjectId(projs[0].id);
-      }
+      setSelectedProjectId(current => {
+        if (!current && projs.length > 0) {
+          return projs[0].id;
+        }
+        return current;
+      });
       setLoading(false);
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'projects'));
 
@@ -499,7 +506,30 @@ function MainContent() {
 
   const handleDeleteProject = async (id: string) => {
     try {
-      await deleteDoc(doc(db, getColName('projects'), id));
+      const batch = writeBatch(db);
+      
+      // Unlink demands associated via demandIds in project doc
+      const proj = projects.find(p => p.id === id);
+      if (proj && proj.demandIds && proj.demandIds.length > 0) {
+        for (const dId of proj.demandIds) {
+          const demandRef = doc(db, getColName('demands'), dId.replace(/\//g, '_'));
+          batch.update(demandRef, { projectId: deleteField() });
+        }
+      }
+      
+      // Also unlink any other demands in state that have this projectId
+      const linkedDemands = demands.filter(d => d.projectId === id);
+      for (const d of linkedDemands) {
+        const demandRef = doc(db, getColName('demands'), d.id.replace(/\//g, '_'));
+        batch.update(demandRef, { projectId: deleteField() });
+      }
+
+      // Delete the project document
+      const projectRef = doc(db, getColName('projects'), id);
+      batch.delete(projectRef);
+
+      await batch.commit();
+
       if (selectedProjectId === id) setSelectedProjectId(null);
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `projects/${id}`);
@@ -1247,6 +1277,33 @@ function MainContent() {
                   );
                 })()}
                 <Button 
+                  leftSection={<IconEdit size={16} />} 
+                  onClick={() => {
+                    const proj = projects.find(p => p.id === selectedProjectId);
+                    if (proj) {
+                      setEditProjTitle(proj.name);
+                      setEditProjPriority(proj.priority);
+                      setEditTitlePriorityModalOpened(true);
+                    }
+                  }} 
+                  color="blue" 
+                  variant="outline"
+                  radius={0}
+                >
+                  Editar Título/Prioridade
+                </Button>
+                <Button 
+                  leftSection={<IconTrash size={16} />} 
+                  onClick={() => {
+                    setConfirmDeleteProjectModalOpened(true);
+                  }} 
+                  color="red" 
+                  variant="outline"
+                  radius={0}
+                >
+                  Excluir Projeto
+                </Button>
+                <Button 
                   leftSection={<IconGitBranch size={18} />} 
                   onClick={() => {
                     setSelectedWorkflowId('');
@@ -1850,6 +1907,97 @@ function MainContent() {
               </Button>
               <Button color="red" onClick={handleResetAllData} radius={0}>
                 Sim, Apagar Tudo
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
+
+        {/* Edit Title and Priority Modal */}
+        <Modal
+          opened={editTitlePriorityModalOpened}
+          onClose={() => setEditTitlePriorityModalOpened(false)}
+          title={<Text fw={700}>Editar Nome e Prioridade do Projeto</Text>}
+          radius={0}
+          size="md"
+          centered
+        >
+          <Stack gap="md">
+            <TextInput
+              label="Nome do Projeto"
+              placeholder="Digite o nome do projeto"
+              value={editProjTitle}
+              onChange={(e) => setEditProjTitle(e.currentTarget.value)}
+              required
+              radius={0}
+            />
+
+            <Select
+              label="Prioridade"
+              placeholder="Selecione a prioridade"
+              data={[
+                { value: 'baixa', label: 'Baixa' },
+                { value: 'média', label: 'Média' },
+                { value: 'alta', label: 'Alta' },
+              ]}
+              value={editProjPriority}
+              onChange={(val) => setEditProjPriority(val as Priority)}
+              radius={0}
+            />
+
+            <Group justify="flex-end" gap="sm" mt="md">
+              <Button variant="default" onClick={() => setEditTitlePriorityModalOpened(false)} radius={0}>
+                Cancelar
+              </Button>
+              <Button 
+                onClick={async () => {
+                  if (editProjTitle.trim() && selectedProjectId) {
+                    await handleUpdateProject({ 
+                      name: editProjTitle, 
+                      priority: editProjPriority 
+                    }, selectedProjectId);
+                    setEditTitlePriorityModalOpened(false);
+                  }
+                }} 
+                radius={0}
+                disabled={!editProjTitle.trim()}
+              >
+                Salvar
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
+
+        {/* Confirm Delete Project Modal */}
+        <Modal
+          opened={confirmDeleteProjectModalOpened}
+          onClose={() => setConfirmDeleteProjectModalOpened(false)}
+          title={<Text fw={700} c="red">Confirmar Exclusão de Projeto</Text>}
+          radius={0}
+          size="md"
+          centered
+        >
+          <Stack gap="md">
+            <Text size="sm">
+              Tem certeza de que deseja excluir o projeto <strong>{projects.find(p => p.id === selectedProjectId)?.name}</strong>?
+            </Text>
+            <Text size="sm" c="dimmed">
+              Esta ação é permanente. Todas as demandas associadas a este projeto serão desvinculadas e retornarão ao estado sem projeto para que possam ser associadas a outros projetos. As tarefas vinculadas a este projeto também serão afetadas.
+            </Text>
+            <Group justify="flex-end" gap="sm">
+              <Button variant="default" onClick={() => setConfirmDeleteProjectModalOpened(false)} radius={0}>
+                Cancelar
+              </Button>
+              <Button 
+                color="red" 
+                onClick={async () => {
+                  if (selectedProjectId) {
+                    await handleDeleteProject(selectedProjectId);
+                    setConfirmDeleteProjectModalOpened(false);
+                  }
+                }} 
+                radius={0}
+              >
+                Excluir Projeto
               </Button>
             </Group>
           </Stack>

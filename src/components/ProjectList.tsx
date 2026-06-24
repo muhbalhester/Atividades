@@ -146,28 +146,6 @@ export default function ProjectList({
                         {proj.name}
                       </Text>
                     </Group>
-                    <Menu position="bottom-end">
-                      <Menu.Target>
-                        <ActionIcon size="sm" variant="subtle" radius={0}>
-                          <IconDotsVertical size={16} />
-                        </ActionIcon>
-                      </Menu.Target>
-                      <Menu.Dropdown>
-                        <Menu.Item 
-                          leftSection={<IconEdit size={14} />} 
-                          onClick={() => onEditProject(proj)}
-                        >
-                          Editar
-                        </Menu.Item>
-                        <Menu.Item 
-                          leftSection={<IconTrash size={14} />} 
-                          color="red" 
-                          onClick={() => onDeleteProject(proj.id)}
-                        >
-                          Excluir
-                        </Menu.Item>
-                      </Menu.Dropdown>
-                    </Menu>
                   </Group>
 
                   {/* Priority and Demanda Details */}
