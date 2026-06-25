@@ -1004,7 +1004,7 @@ export default function DemandManager({
                           })()}
                           <Divider orientation="vertical" />
                           <Text fw={600} size="sm">{demand.requester}</Text>
-                          <Badge size="xs" variant="filled" color={demand.status.toLowerCase() === 'finalizada' ? 'emerald' : 'gray'} radius={0}>{demand.status}</Badge>
+                          <Badge size="xs" variant="filled" color={demand.status.toLowerCase() === 'finalizada' ? 'teal' : 'gray'} radius={0}>{demand.status}</Badge>
                           
                           {demand.archived && (
                             <Badge size="xs" variant="filled" color="indigo" radius={0} leftSection={<IconArchive size={10} />}>ARQUIVADA</Badge>

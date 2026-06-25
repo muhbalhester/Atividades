@@ -12,7 +12,8 @@ import {
   Stack,
   Box,
   useMantineColorScheme,
-  Alert
+  Alert,
+  Tooltip
 } from '@mantine/core';
 import { 
   IconFolderOpen, 
@@ -26,7 +27,9 @@ import {
   IconAlertCircle,
   IconFolderFilled,
   IconArchive,
-  IconArchiveOff
+  IconArchiveOff,
+  IconLayoutGrid,
+  IconList
 } from '@tabler/icons-react';
 import { Project, Task, Priority } from '../types';
 import { getContrastColor } from '../utils';
@@ -51,6 +54,7 @@ export default function ProjectList({
 }: ProjectListProps) {
   const { colorScheme } = useMantineColorScheme();
   const [showArchived, setShowArchived] = useState(false);
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   // Filter projects based on global search term in the header & archive status
   const filtered = projects.filter(p => {
@@ -78,14 +82,39 @@ export default function ProjectList({
 
   return (
     <Box style={{ flex: 1, display: 'flex', flexDirection: 'column' }} p="xs">
-      <Group justify="space-between" mb="lg">
+      <Group justify="space-between" mb="lg" wrap="wrap" gap="md">
         <Box>
           <Text fw={700} size="xl" mb={4}>Meus Projetos</Text>
           <Text size="xs" c="dimmed">
             Visualize e gerencie todos os projetos ativos, seu progresso de tarefas associadas e links importantes.
           </Text>
         </Box>
-        <Group>
+        <Group gap="sm" wrap="wrap">
+          <Group gap={4}>
+            <Tooltip label="Visualização em Blocos">
+              <ActionIcon 
+                variant={viewMode === 'grid' ? 'filled' : 'default'} 
+                color="blue" 
+                onClick={() => setViewMode('grid')}
+                radius={0}
+                size="md"
+              >
+                <IconLayoutGrid size={16} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label="Visualização em Lista">
+              <ActionIcon 
+                variant={viewMode === 'list' ? 'filled' : 'default'} 
+                color="blue" 
+                onClick={() => setViewMode('list')}
+                radius={0}
+                size="md"
+              >
+                <IconList size={16} />
+              </ActionIcon>
+            </Tooltip>
+          </Group>
+
           <Button 
             variant="light" 
             color={showArchived ? "blue" : "gray"} 
@@ -113,7 +142,7 @@ export default function ProjectList({
             ? "Nenhum projeto atendeu ao termo de busca informado no cabeçalho do aplicativo." 
             : "Você ainda não possui projetos criados. Comece criando um novo projeto no botão do cabeçalho do aplicativo!"}
         </Alert>
-      ) : (
+      ) : viewMode === 'grid' ? (
         <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="md">
           {filtered.map((proj) => {
             // Calculate task progress for this project
@@ -230,6 +259,110 @@ export default function ProjectList({
             );
           })}
         </SimpleGrid>
+      ) : (
+        <Stack gap="xs">
+          {filtered.map((proj) => {
+            const projectTasks = tasks.filter(t => t.projectId === proj.id);
+            const totalTasks = projectTasks.length;
+            const completedTasks = projectTasks.filter(t => t.progress === 100).length;
+            const progressPercent = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+            const pmProps = getPriorityProps(proj.priority);
+
+            return (
+              <Card 
+                key={proj.id} 
+                shadow="xs" 
+                padding="sm" 
+                withBorder 
+                radius={0}
+                style={{
+                  borderColor: proj.priority === 'alta' ? 'rgba(250,82,82,0.3)' : undefined
+                }}
+              >
+                <Group justify="space-between" align="center" wrap="wrap" gap="md">
+                  {/* Title and Description */}
+                  <Box style={{ flex: '1 1 300px' }}>
+                    <Group gap="xs" wrap="wrap" mb={4} align="center">
+                      <IconFolderFilled size={20} color="#228be6" style={{ flexShrink: 0 }} />
+                      <Text fw={700} size="md" style={{ cursor: 'pointer', lineHeight: 1.2 }} onClick={() => onSelectProject(proj.id)}>
+                        {proj.name}
+                      </Text>
+                      <Group gap={4} wrap="wrap">
+                        <Badge 
+                          size="xs" 
+                          variant="filled" 
+                          color={pmProps.color} 
+                          radius={0}
+                          styles={{
+                            label: { color: getContrastColor(pmProps.color === 'red' ? '#fa5252' : pmProps.color === 'yellow' ? '#fab005' : '#228be6') }
+                          }}
+                        >
+                          Prioridade {pmProps.label}
+                        </Badge>
+                        {proj.archived && (
+                          <Badge size="xs" variant="outline" color="gray" radius={0}>
+                            ARQUIVADO
+                          </Badge>
+                        )}
+                        {proj.demandIds && proj.demandIds.length > 0 && (
+                          <Badge size="xs" variant="light" color="cyan" radius={0} leftSection={<IconClipboardList size={10} />}>
+                            {proj.demandIds.length} {proj.demandIds.length === 1 ? 'Demanda' : 'Demandas'}
+                          </Badge>
+                        )}
+                      </Group>
+                    </Group>
+                    <Text size="sm" c="dimmed" lineClamp={1}>
+                      {proj.description || 'Sem descrição cadastrada para este projeto.'}
+                    </Text>
+                  </Box>
+
+                  {/* Progress bar */}
+                  <Box style={{ width: '200px', minWidth: '150px' }}>
+                    <Group justify="space-between" mb={2}>
+                      <Text size="xs" fw={600} c="dimmed">Progresso de Tarefas</Text>
+                      <Text size="xs" fw={700}>
+                        {completedTasks}/{totalTasks} ({progressPercent}%)
+                      </Text>
+                    </Group>
+                    <Progress 
+                      value={progressPercent} 
+                      color={progressPercent === 100 ? 'green' : 'blue'}
+                      size="xs" 
+                      radius={0} 
+                    />
+                  </Box>
+
+                  {/* Links and Action Button */}
+                  <Group gap="md" align="center">
+                    <Group gap="xs" style={{ minWidth: 50, justifyContent: 'flex-end' }}>
+                      {proj.googleDriveUrl && (
+                        <Tooltip label="Google Drive informado">
+                          <IconBrandGoogleDrive size={16} color="#40c057" />
+                        </Tooltip>
+                      )}
+                      {proj.seiProcessUrl && (
+                        <Tooltip label="Processo SEI informado">
+                          <IconFileText size={16} color="#228be6" />
+                        </Tooltip>
+                      )}
+                    </Group>
+
+                    <Button 
+                      variant="light" 
+                      color="blue" 
+                      size="xs" 
+                      radius={0}
+                      leftSection={<IconFolderOpen size={14} />}
+                      onClick={() => onSelectProject(proj.id)}
+                    >
+                      Acessar Projeto
+                    </Button>
+                  </Group>
+                </Group>
+              </Card>
+            );
+          })}
+        </Stack>
       )}
     </Box>
   );
