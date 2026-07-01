@@ -1424,12 +1424,30 @@ function MainContent() {
                         <Box>
                           {projects.find(p => p.id === selectedProjectId)?.demandIds && (projects.find(p => p.id === selectedProjectId)?.demandIds?.length || 0) > 0 && (
                             <Box mb="xs">
-                              <Text size="xs" fw={700} c="blue" inherit component="span" pr={4}>
-                                DEMANDAS:
-                              </Text>
-                              <Text size="xs" fw={500} inherit component="span">
-                                {projects.find(p => p.id === selectedProjectId)?.demandIds?.join(', ')}
-                              </Text>
+                              <Box>
+                                <Text size="xs" fw={700} c="blue" inherit component="span" pr={4}>
+                                  DEMANDAS:
+                                </Text>
+                                <Text size="xs" fw={500} inherit component="span">
+                                  {projects.find(p => p.id === selectedProjectId)?.demandIds?.join(', ')}
+                                </Text>
+                              </Box>
+                              <Box mt={4}>
+                                <Text size="xs" fw={700} c="blue" inherit component="span" pr={4}>
+                                  COMPRAS:
+                                </Text>
+                                <Text size="xs" fw={500} inherit component="span">
+                                  {(() => {
+                                    const activeProject = projects.find(p => p.id === selectedProjectId);
+                                    const projectDemands = demands.filter(d => 
+                                      (activeProject?.demandIds && activeProject.demandIds.includes(d.id)) || d.projectId === selectedProjectId
+                                    );
+                                    const allPurchases = projectDemands.flatMap(d => d.purchases || []).filter(Boolean);
+                                    const uniquePurchases = Array.from(new Set(allPurchases));
+                                    return uniquePurchases.length > 0 ? uniquePurchases.join(', ') : 'Nenhuma compra associada.';
+                                  })()}
+                                </Text>
+                              </Box>
                               <Divider my={8} />
                             </Box>
                           )}
