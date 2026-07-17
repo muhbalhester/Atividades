@@ -287,7 +287,7 @@ export default function DeptTasks({ user }: DeptTasksProps) {
                                 return (
                                   <Badge 
                                     key={tagId} 
-                                    size="xxs" 
+                                    size="xs" 
                                     radius={0}
                                     variant="filled"
                                     style={{ 

@@ -110,6 +110,7 @@ import ProjectList from './components/ProjectList';
 import FlowManager from './components/FlowManager';
 import DesempenhoView from './components/DesempenhoView';
 import DeptTasks from './components/DeptTasks';
+import MyTasks from './components/MyTasks';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
 
@@ -145,7 +146,7 @@ function MainContent() {
   const [demands, setDemands] = useState<Demand[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [projectSearch, setProjectSearch] = useState('');
-  const [activeView, setActiveView] = useState<'projects' | 'projects_list' | 'tags' | 'dashboard' | 'daily' | 'demands' | 'users' | 'consolidated' | 'flows' | 'desempenho' | 'dept_tasks'>('dashboard');
+  const [activeView, setActiveView] = useState<'projects' | 'projects_list' | 'tags' | 'dashboard' | 'daily' | 'demands' | 'users' | 'consolidated' | 'flows' | 'desempenho' | 'dept_tasks' | 'my_tasks'>('dashboard');
   const [showCompleted, setShowCompleted] = useState(true);
   const [timelineTargetDate, setTimelineTargetDate] = useState<Date | null>(null);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
@@ -976,6 +977,10 @@ function MainContent() {
         <AppShell.Section grow component={ScrollArea}>
           <Stack gap="xs">
             {renderNavButton("Dashboard", <IconLayoutDashboard size={18} />, activeView === 'dashboard', () => setActiveView('dashboard'))}
+            {renderNavButton("Minhas Tarefas", <IconClipboardList size={18} />, activeView === 'my_tasks', () => {
+              setActiveView('my_tasks');
+              setSelectedProjectId(null);
+            })}
             {renderNavButton("Tarefas do Departamento", <IconChecks size={18} />, activeView === 'dept_tasks', () => setActiveView('dept_tasks'))}
             {renderNavButton("Visão Diária", <IconCalendar size={18} />, activeView === 'daily', () => setActiveView('daily'))}
             {renderNavButton("Projetos", <IconFolder size={18} />, activeView === 'projects_list' || (activeView === 'projects' && !selectedProjectId), () => {
@@ -1049,6 +1054,15 @@ function MainContent() {
               onTaskClick={(task) => { setEditingTask(task); setTaskModalOpened(true); }}
               onProjectClick={(projectId) => { setSelectedProjectId(projectId); setActiveView('projects'); }}
               userId={user.uid}
+            />
+          </Box>
+        ) : activeView === 'my_tasks' ? (
+          <Box style={{ flex: 1, overflow: 'hidden' }} p="md">
+            <MyTasks 
+              user={user}
+              projects={projects}
+              tasks={tasks}
+              tags={tags}
             />
           </Box>
         ) : activeView === 'dept_tasks' ? (
