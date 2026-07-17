@@ -32,6 +32,7 @@ import { collection, onSnapshot, query, orderBy, updateDoc, doc } from 'firebase
 import { Project, Task, Tag, DepartmentTask } from '../types';
 import { getContrastColor } from '../utils';
 import dayjs from 'dayjs';
+import MyTasksTimeline from './MyTasksTimeline';
 
 interface MyTasksProps {
   user: any;
@@ -44,6 +45,7 @@ export default function MyTasks({ user, projects, tasks, tags }: MyTasksProps) {
   const env = useDbEnv();
   const { colorScheme } = useMantineColorScheme();
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
+  const [showCompleted, setShowCompleted] = useState(true);
   
   // Department Tasks state
   const [deptTasks, setDeptTasks] = useState<DepartmentTask[]>([]);
@@ -195,7 +197,7 @@ export default function MyTasks({ user, projects, tasks, tags }: MyTasksProps) {
         <Grid gutter="md" style={{ flex: 1 }}>
           
           {/* Section 1: Project Tasks (Tarefas de Projetos) */}
-          <Grid.Col span={{ base: 12, md: 6 }}>
+          <Grid.Col span={{ base: 12, md: 8 }}>
             <Paper shadow="xs" withBorder p="md" radius={0} style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
               <Group justify="space-between" mb="md" pb="xs" style={{ borderBottom: '1px solid var(--mantine-color-default-border)' }}>
                 <Group gap="xs">
@@ -207,118 +209,27 @@ export default function MyTasks({ user, projects, tasks, tags }: MyTasksProps) {
                 </Badge>
               </Group>
 
-              <Stack gap="sm" style={{ flex: 1, overflowY: 'auto', maxHeight: 'calc(100vh - 220px)' }}>
+              <Box style={{ flex: 1, overflow: 'hidden', height: 'calc(100vh - 260px)', minHeight: 450 }}>
                 {filteredProjectTasks.length === 0 ? (
                   <Box py="xl" ta="center">
                     <Text size="sm" c="dimmed" fs="italic">Nenhuma tarefa de projeto vinculada a esta etiqueta.</Text>
                   </Box>
                 ) : (
-                  filteredProjectTasks.map((task) => {
-                    const linkedProj = projectMap[task.projectId];
-                    const isCompleted = task.progress === 100;
-                    
-                    return (
-                      <Card 
-                        key={task.id} 
-                        withBorder 
-                        radius={0} 
-                        padding="sm"
-                        style={{
-                          opacity: isCompleted ? 0.75 : 1,
-                          backgroundColor: colorScheme === 'dark' 
-                            ? (isCompleted ? 'var(--mantine-color-dark-8)' : 'var(--mantine-color-dark-6)')
-                            : (isCompleted ? 'var(--mantine-color-gray-0)' : 'white')
-                        }}
-                      >
-                        <Group justify="space-between" align="flex-start" wrap="nowrap" gap="sm">
-                          <Group align="flex-start" wrap="nowrap" gap="xs" style={{ flex: 1 }}>
-                            <Checkbox
-                              checked={isCompleted}
-                              onChange={() => handleToggleProjectTaskComplete(task)}
-                              size="xs"
-                              radius={0}
-                              mt={2}
-                              aria-label="Marcar tarefa como concluída"
-                            />
-                            <Box style={{ flex: 1 }}>
-                              <Text 
-                                fw={600} 
-                                size="sm" 
-                                style={{ 
-                                  textDecoration: isCompleted ? 'line-through' : 'none',
-                                  wordBreak: 'break-word'
-                                }}
-                              >
-                                {task.title}
-                              </Text>
-
-                              {task.description && (
-                                <Text size="xs" c="dimmed" mt={4} style={{ whiteSpace: 'pre-wrap' }}>
-                                  {task.description}
-                                </Text>
-                              )}
-
-                              {/* Project info & Dates */}
-                              <Group gap="xs" mt="xs" wrap="wrap">
-                                {linkedProj && (
-                                  <Badge 
-                                    size="xs" 
-                                    variant="light" 
-                                    color="blue" 
-                                    radius={0}
-                                    leftSection={<IconFolder size={10} />}
-                                    styles={{ label: { maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis' } }}
-                                  >
-                                    {linkedProj.name}
-                                  </Badge>
-                                )}
-
-                                <Badge 
-                                  size="xs" 
-                                  variant="light" 
-                                  color="indigo" 
-                                  radius={0}
-                                  leftSection={<IconCalendar size={10} />}
-                                >
-                                  {dayjs(task.startDate.toDate()).format('DD/MM')} até {dayjs(task.endDate.toDate()).format('DD/MM/YYYY')}
-                                </Badge>
-                              </Group>
-
-                              {/* Other task tags */}
-                              {task.tags && task.tags.filter(name => name !== selectedTag.name).length > 0 && (
-                                <Group gap={4} mt={6}>
-                                  {task.tags.filter(name => name !== selectedTag.name).map(tagName => {
-                                    const matchTag = tags.find(t => t.name === tagName);
-                                    return (
-                                      <Badge 
-                                        key={tagName}
-                                        size="xs" 
-                                        variant="filled" 
-                                        color={matchTag?.color || 'gray'} 
-                                        radius={0}
-                                        styles={{
-                                          label: { color: getContrastColor(matchTag?.color || '#868e96') }
-                                        }}
-                                      >
-                                        {tagName}
-                                      </Badge>
-                                    );
-                                  })}
-                                </Group>
-                              )}
-                            </Box>
-                          </Group>
-                        </Group>
-                      </Card>
-                    );
-                  })
+                  <MyTasksTimeline 
+                    tasks={filteredProjectTasks}
+                    projects={projects}
+                    onTaskClick={handleToggleProjectTaskComplete}
+                    showCompleted={showCompleted}
+                    onToggleShowCompleted={setShowCompleted}
+                    userId={user.uid}
+                  />
                 )}
-              </Stack>
+              </Box>
             </Paper>
           </Grid.Col>
 
           {/* Section 2: Department Tasks (Tarefas do Departamento) */}
-          <Grid.Col span={{ base: 12, md: 6 }}>
+          <Grid.Col span={{ base: 12, md: 4 }}>
             <Paper shadow="xs" withBorder p="md" radius={0} style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
               <Group justify="space-between" mb="md" pb="xs" style={{ borderBottom: '1px solid var(--mantine-color-default-border)' }}>
                 <Group gap="xs">
