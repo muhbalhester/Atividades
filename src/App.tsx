@@ -1131,7 +1131,7 @@ function MainContent() {
           </Box>
         ) : activeView === 'desempenho' ? (
           <Box style={{ flex: 1, overflow: 'hidden' }} p="md">
-            <DesempenhoView demands={demands} projects={projects} tasks={tasks} flows={flows} />
+            <DesempenhoView demands={demands} projects={projects} tasks={tasks} flows={flows} tags={tags} />
           </Box>
         ) : activeView === 'users' ? (
           <Box style={{ flex: 1, overflow: 'auto' }} p="md">

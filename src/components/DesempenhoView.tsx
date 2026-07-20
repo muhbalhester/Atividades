@@ -32,19 +32,21 @@ import {
   IconCalendar,
   IconCheck,
   IconHourglassLow,
-  IconListNumbers
+  IconListNumbers,
+  IconTag
 } from '@tabler/icons-react';
-import { dayjs, formatDateTimeSP } from '../utils';
-import { Demand, Project, Task, Flow } from '../types';
+import { dayjs, formatDateTimeSP, getNowSP, getContrastColor } from '../utils';
+import { Demand, Project, Task, Flow, Tag } from '../types';
 
 interface DesempenhoViewProps {
   demands: Demand[];
   projects: Project[];
   tasks: Task[];
   flows?: Flow[];
+  tags?: Tag[];
 }
 
-export default function DesempenhoView({ demands, projects, tasks, flows = [] }: DesempenhoViewProps) {
+export default function DesempenhoView({ demands, projects, tasks, flows = [], tags = [] }: DesempenhoViewProps) {
   const [selectedYear, setSelectedYear] = useState<string>('Todos');
   const [periodType, setPeriodType] = useState<string>('month'); // 'month' | 'year'
 
@@ -423,6 +425,66 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [] }:
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
   }, [filteredDemands]);
+
+  // User tags performance analytics
+  const userTagsAnalytics = useMemo(() => {
+    const now = getNowSP();
+    
+    // Find non-archived projects to filter out archived tasks if needed (matching Dashboard.tsx logic)
+    const nonArchivedProjectIds = new Set(
+      projects.filter(p => p.archived !== true).map(p => p.id)
+    );
+
+    // Only user tags
+    const uTags = tags.filter(t => t.type === 'user');
+
+    const result = uTags.map(tag => {
+      // Find tasks linked to this tag (by name or ID)
+      const linkedTasks = tasks.filter(t => 
+        t.tags && 
+        (t.tags.includes(tag.name) || t.tags.includes(tag.id)) && 
+        nonArchivedProjectIds.has(t.projectId)
+      );
+
+      const total = linkedTasks.length;
+      const completed = linkedTasks.filter(t => t.progress === 100).length;
+      const overdue = linkedTasks.filter(t => t.progress < 100 && t.endDate.toDate() < now).length;
+      const pending = total - completed; // Total unfinished tasks
+      const pendingOnTime = pending - overdue; // Pending but not overdue
+
+      const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+      return {
+        tag,
+        total,
+        completed,
+        overdue,
+        pending,
+        pendingOnTime,
+        completionRate
+      };
+    });
+
+    // Calculate aggregated statistics for all user tags combined
+    const totalTasksUserTags = result.reduce((sum, item) => sum + item.total, 0);
+    const totalCompletedUserTags = result.reduce((sum, item) => sum + item.completed, 0);
+    const totalOverdueUserTags = result.reduce((sum, item) => sum + item.overdue, 0);
+    const totalPendingUserTags = result.reduce((sum, item) => sum + item.pending, 0);
+    const overallCompletionRate = totalTasksUserTags > 0 ? Math.round((totalCompletedUserTags / totalTasksUserTags) * 100) : 0;
+
+    // Sort by total tasks descending, or completion rate, or tag name. 
+    // Let's sort by total tasks descending so active tags are prominent.
+    const sortedTags = result.sort((a, b) => b.total - a.total || a.tag.name.localeCompare(b.tag.name));
+
+    return {
+      tagsData: sortedTags,
+      totalTasksUserTags,
+      totalCompletedUserTags,
+      totalOverdueUserTags,
+      totalPendingUserTags,
+      overallCompletionRate
+    };
+  }, [tasks, projects, tags]);
 
   return (
     <Stack gap="md" style={{ overflowY: 'auto', height: '100%', paddingBottom: '50px' }} p="xs">
@@ -1004,6 +1066,159 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [] }:
                 </Paper>
               </Grid.Col>
             </Grid>
+          </Stack>
+        )}
+      </Paper>
+
+      {/* User Tags Performance Section */}
+      <Paper p="xl" withBorder radius={0} mt="sm">
+        <Group align="flex-start" justify="space-between" mb="xs" wrap="nowrap">
+          <div>
+            <Group gap="xs" align="center">
+              <IconTag size={22} className="text-blue-700" />
+              <Title order={3} size="h3" fw={800}>🏷️ Desempenho por Etiqueta de Usuário</Title>
+            </Group>
+            <Text size="xs" c="dimmed" mt={4}>
+              Métricas de execução e produtividade das tarefas associadas às etiquetas de usuários. 
+              Acompanhe o volume de tarefas concluídas, pendentes, atrasadas e a taxa de sucesso de cada colaborador ou etiqueta.
+            </Text>
+          </div>
+        </Group>
+
+        {userTagsAnalytics.tagsData.length === 0 ? (
+          <Paper p="xl" py="lg" withBorder bg="gray.0" style={{ borderStyle: 'dashed' }} radius={0} mt="lg">
+            <Stack align="center" gap="xs">
+              <IconTag size={40} className="text-gray-400" />
+              <Text size="sm" fw={700} c="dimmed" ta="center">Nenhuma etiqueta de usuário cadastrada ou com tarefas.</Text>
+              <Text size="xs" c="dimmed" ta="center" style={{ maxWidth: '480px' }}>
+                Crie etiquetas do tipo usuário no sistema e vincule-as às tarefas dos projetos para gerar métricas de desempenho individuais.
+              </Text>
+            </Stack>
+          </Paper>
+        ) : (
+          <Stack gap="xl" mt="lg">
+            {/* Aggregate Tags KPIs */}
+            <SimpleGrid cols={{ base: 1, sm: 4 }} spacing="md">
+              <Paper p="md" withBorder radius={0} bg="gray.0">
+                <Group gap={12}>
+                  <ThemeIcon color="blue" size="lg" radius={0} variant="light">
+                    <IconTag size={18} />
+                  </ThemeIcon>
+                  <div>
+                    <Text size="xs" c="dimmed" tt="uppercase" fw={700}>Tarefas Totais</Text>
+                    <Title order={4} size="h3" fw={900}>{userTagsAnalytics.totalTasksUserTags}</Title>
+                    <Text size="10px" c="dimmed">Vinculadas a etiquetas de usuário</Text>
+                  </div>
+                </Group>
+              </Paper>
+
+              <Paper p="md" withBorder radius={0} bg="gray.0">
+                <Group gap={12}>
+                  <ThemeIcon color="teal" size="lg" radius={0} variant="light">
+                    <IconCheck size={18} />
+                  </ThemeIcon>
+                  <div>
+                    <Text size="xs" c="dimmed" tt="uppercase" fw={700}>Concluídas</Text>
+                    <Title order={4} size="h3" fw={900} c="teal.8">{userTagsAnalytics.totalCompletedUserTags}</Title>
+                    <Text size="10px" c="dimmed">Métricas de sucesso agregadas</Text>
+                  </div>
+                </Group>
+              </Paper>
+
+              <Paper p="md" withBorder radius={0} bg="gray.0">
+                <Group gap={12}>
+                  <ThemeIcon color="yellow" size="lg" radius={0} variant="light">
+                    <IconHourglassLow size={18} />
+                  </ThemeIcon>
+                  <div>
+                    <Text size="xs" c="dimmed" tt="uppercase" fw={700}>Pendentes</Text>
+                    <Title order={4} size="h3" fw={900} c="yellow.8">{userTagsAnalytics.totalPendingUserTags}</Title>
+                    <Text size="10px" c="dimmed">Trabalhos em andamento</Text>
+                  </div>
+                </Group>
+              </Paper>
+
+              <Paper p="md" withBorder radius={0} bg="gray.0">
+                <Group gap={12}>
+                  <ThemeIcon color="red" size="lg" radius={0} variant="light">
+                    <IconAlertCircle size={18} />
+                  </ThemeIcon>
+                  <div>
+                    <Text size="xs" c="dimmed" tt="uppercase" fw={700}>Atrasadas</Text>
+                    <Title order={4} size="h3" fw={900} c="red.8">{userTagsAnalytics.totalOverdueUserTags}</Title>
+                    <Text size="10px" c="dimmed">Atenção requerida imediata</Text>
+                  </div>
+                </Group>
+              </Paper>
+            </SimpleGrid>
+
+            {/* Performance breakdown table */}
+            <Paper withBorder radius={0} style={{ overflowX: 'auto' }}>
+              <Table striped highlightOnHover>
+                <Table.Thead>
+                  <Table.Tr style={{ backgroundColor: 'var(--mantine-color-gray-1)' }}>
+                    <Table.Th style={{ width: '220px' }}>Etiqueta de Usuário</Table.Th>
+                    <Table.Th style={{ width: '120px', textAlign: 'center' }}>Total</Table.Th>
+                    <Table.Th style={{ width: '120px', textAlign: 'center' }}>Concluídas</Table.Th>
+                    <Table.Th style={{ width: '120px', textAlign: 'center' }}>Pendentes</Table.Th>
+                    <Table.Th style={{ width: '120px', textAlign: 'center' }}>Atrasadas</Table.Th>
+                    <Table.Th style={{ width: '200px' }}>Progresso / Taxa de Conclusão</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {userTagsAnalytics.tagsData.map(({ tag, total, completed, overdue, pending, pendingOnTime, completionRate }) => (
+                    <Table.Tr key={tag.id}>
+                      <Table.Td>
+                        <Badge 
+                          size="md" 
+                          variant="filled" 
+                          color={tag.color || 'gray'} 
+                          radius={0}
+                          styles={{
+                            root: { height: '24px' },
+                            label: { color: getContrastColor(tag.color || '#868e96'), fontWeight: 700 }
+                          }}
+                        >
+                          {tag.name}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td style={{ textAlign: 'center', fontWeight: 600 }}>{total}</Table.Td>
+                      <Table.Td style={{ textAlign: 'center' }}>
+                        <Group justify="center" gap={4}>
+                          <Text size="sm" fw={600} c={completed > 0 ? 'teal.8' : 'dimmed'}>{completed}</Text>
+                          {completed > 0 && <IconCheck size={14} className="text-teal-600" />}
+                        </Group>
+                      </Table.Td>
+                      <Table.Td style={{ textAlign: 'center' }}>
+                        <Text size="sm" fw={600} c={pending > 0 ? 'yellow.8' : 'dimmed'}>{pending}</Text>
+                      </Table.Td>
+                      <Table.Td style={{ textAlign: 'center' }}>
+                        <Group justify="center" gap={4}>
+                          <Text size="sm" fw={600} c={overdue > 0 ? 'red.8' : 'dimmed'}>{overdue}</Text>
+                          {overdue > 0 && <IconAlertCircle size={14} className="text-red-600" />}
+                        </Group>
+                      </Table.Td>
+                      <Table.Td>
+                        <Stack gap={4}>
+                          <Group justify="space-between" gap={0}>
+                            <Text size="xs" fw={700} c={completionRate === 100 ? 'teal.8' : 'dark'}>
+                              {completionRate}%
+                            </Text>
+                          </Group>
+                          <Progress 
+                            value={completionRate} 
+                            size="sm" 
+                            color={completionRate === 100 ? 'teal' : 'blue'} 
+                            radius={0} 
+                            animated={completionRate > 0 && completionRate < 100}
+                          />
+                        </Stack>
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </Paper>
           </Stack>
         )}
       </Paper>
