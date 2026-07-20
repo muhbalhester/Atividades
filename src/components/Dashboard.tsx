@@ -426,10 +426,11 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
                                 onClick={() => onTaskClick?.(task)}
                                 style={{
                                   position: 'absolute',
-                                  top: `${laneTopPct + 2}%`,
-                                  height: `${laneHeightPct - 4}%`,
+                                  top: `${laneIdx * (rowHeight / row.numLanes) + 3}px`,
+                                  height: `${(rowHeight / row.numLanes) - 6}px`,
                                   left: `${left}%`,
                                   width: `${width}%`,
+                                  minWidth: '35px',
                                   backgroundColor: colorScheme === 'dark' ? `var(--mantine-color-${statusColor}-8)` : `var(--mantine-color-${statusColor}-6)`,
                                   borderRadius: '0px',
                                   cursor: 'pointer',
