@@ -56,15 +56,84 @@ export default function DemandManager({
   const [syncMeta, setSyncMeta] = useState<SyncMetadata | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string[]>(['Para compras']);
-  const [typeFilter, setTypeFilter] = useState<string[]>(['Compra']);
-  const [priorityFilter, setPriorityFilter] = useState<string[]>([]);
-  const [sortBy, setSortBy] = useState<string>('date_desc');
-  const [projectAssociationFilter, setProjectAssociationFilter] = useState<string>('all');
-  const [purchasesFilter, setPurchasesFilter] = useState<string>('all');
-  const [onlyChangedToBuying, setOnlyChangedToBuying] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
+  const [search, setSearch] = useState(() => {
+    return localStorage.getItem('demand_manager_search') || '';
+  });
+  const [statusFilter, setStatusFilter] = useState<string[]>(() => {
+    const saved = localStorage.getItem('demand_manager_statusFilter');
+    return saved ? JSON.parse(saved) : ['Para compras'];
+  });
+  const [typeFilter, setTypeFilter] = useState<string[]>(() => {
+    const saved = localStorage.getItem('demand_manager_typeFilter');
+    return saved ? JSON.parse(saved) : ['Compra'];
+  });
+  const [priorityFilter, setPriorityFilter] = useState<string[]>(() => {
+    const saved = localStorage.getItem('demand_manager_priorityFilter');
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [sortBy, setSortBy] = useState<string>(() => {
+    return localStorage.getItem('demand_manager_sortBy') || 'date_desc';
+  });
+  const [projectAssociationFilter, setProjectAssociationFilter] = useState<string>(() => {
+    return localStorage.getItem('demand_manager_projectAssociationFilter') || 'all';
+  });
+  const [purchasesFilter, setPurchasesFilter] = useState<string>(() => {
+    return localStorage.getItem('demand_manager_purchasesFilter') || 'all';
+  });
+  const [onlyChangedToBuying, setOnlyChangedToBuying] = useState<boolean>(() => {
+    return localStorage.getItem('demand_manager_onlyChangedToBuying') === 'true';
+  });
+  const [showArchived, setShowArchived] = useState<boolean>(() => {
+    return localStorage.getItem('demand_manager_showArchived') === 'true';
+  });
+
+  useEffect(() => {
+    localStorage.setItem('demand_manager_search', search);
+  }, [search]);
+
+  useEffect(() => {
+    localStorage.setItem('demand_manager_statusFilter', JSON.stringify(statusFilter));
+  }, [statusFilter]);
+
+  useEffect(() => {
+    localStorage.setItem('demand_manager_typeFilter', JSON.stringify(typeFilter));
+  }, [typeFilter]);
+
+  useEffect(() => {
+    localStorage.setItem('demand_manager_priorityFilter', JSON.stringify(priorityFilter));
+  }, [priorityFilter]);
+
+  useEffect(() => {
+    localStorage.setItem('demand_manager_sortBy', sortBy);
+  }, [sortBy]);
+
+  useEffect(() => {
+    localStorage.setItem('demand_manager_projectAssociationFilter', projectAssociationFilter);
+  }, [projectAssociationFilter]);
+
+  useEffect(() => {
+    localStorage.setItem('demand_manager_purchasesFilter', purchasesFilter);
+  }, [purchasesFilter]);
+
+  useEffect(() => {
+    localStorage.setItem('demand_manager_onlyChangedToBuying', String(onlyChangedToBuying));
+  }, [onlyChangedToBuying]);
+
+  useEffect(() => {
+    localStorage.setItem('demand_manager_showArchived', String(showArchived));
+  }, [showArchived]);
+
+  const handleResetFilters = () => {
+    setSearch('');
+    setStatusFilter(['Para compras']);
+    setTypeFilter(['Compra']);
+    setPriorityFilter([]);
+    setSortBy('date_desc');
+    setProjectAssociationFilter('all');
+    setPurchasesFilter('all');
+    setOnlyChangedToBuying(false);
+    setShowArchived(false);
+  };
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
   const [deleteModalOpened, setDeleteModalOpened] = useState(false);
   const [demandToDelete, setDemandToDelete] = useState<Demand | null>(null);
@@ -941,6 +1010,17 @@ export default function DemandManager({
             styles={{ label: { fontSize: '11px', fontWeight: 700 } }}
           />
         </Box>
+        <Button
+          variant="subtle"
+          color="gray"
+          radius={0}
+          size="sm"
+          onClick={handleResetFilters}
+          leftSection={<IconX size={16} />}
+          style={{ height: 36 }}
+        >
+          Resetar Filtros
+        </Button>
       </Group>
 
       <Paper withBorder radius={0} style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
