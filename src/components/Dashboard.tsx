@@ -118,27 +118,68 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
     const activeProjectIds = new Set(activeProjects.map(p => p.id));
     const activeTasks = tasks.filter(t => activeProjectIds.has(t.projectId));
 
+    const resolveTagName = (tagIdentifier: string) => {
+      const found = availableTags.find(t => t.id === tagIdentifier || t.name === tagIdentifier);
+      return found ? found.name : tagIdentifier;
+    };
+
     if (viewMode === 'process') {
       activeProjects.forEach(p => {
         groups[p.id] = { name: p.name, tasks: activeTasks.filter(t => t.projectId === p.id) };
       });
     } else {
-      // Get all unique tags from active tasks
-      const allTags = Array.from(new Set(activeTasks.flatMap(t => t.tags)));
-      allTags.forEach(tag => {
-        groups[tag] = { name: tag, tasks: activeTasks.filter(t => t.tags.includes(tag)) };
+      activeTasks.forEach(t => {
+        const tTags = t.tags || [];
+        if (tTags.length === 0 || tTags.every(tag => !tag || tag.trim() === '')) {
+          // No tags
+          if (!groups['no-tag']) {
+            groups['no-tag'] = { name: 'Sem Etiquetas', tasks: [] };
+          }
+          groups['no-tag'].tasks.push(t);
+        } else {
+          tTags.forEach(tagIdent => {
+            if (!tagIdent || tagIdent.trim() === '') return;
+            const resolvedName = resolveTagName(tagIdent);
+            if (!groups[resolvedName]) {
+              groups[resolvedName] = { name: resolvedName, tasks: [] };
+            }
+            if (!groups[resolvedName].tasks.some(existingTask => existingTask.id === t.id)) {
+              groups[resolvedName].tasks.push(t);
+            }
+          });
+        }
       });
-      // Handle tasks with no tags
-      const noTagTasks = activeTasks.filter(t => t.tags.length === 0);
-      if (noTagTasks.length > 0) {
-        groups['no-tag'] = { name: 'Sem Etiqueta', tasks: noTagTasks };
-      }
     }
 
     return Object.entries(groups).map(([id, group]) => {
-      // Each task gets its own lane to avoid any overlap covering
-      const sortedTasks = [...group.tasks].sort((a, b) => a.startDate.toDate().getTime() - b.startDate.toDate().getTime());
-      const lanes: Task[][] = sortedTasks.map(task => [task]);
+      // Filter tasks to only those visible in the current window
+      const visibleTasks = group.tasks.filter(task => {
+        const start = dayjs(task.startDate.toDate()).startOf('day').toDate().getTime();
+        const end = dayjs(task.endDate.toDate()).endOf('day').toDate().getTime();
+        return !(end < windowStart || start > windowEnd);
+      });
+
+      // Sort visible tasks by start date
+      const sortedTasks = [...visibleTasks].sort((a, b) => a.startDate.toDate().getTime() - b.startDate.toDate().getTime());
+
+      // Pack non-overlapping tasks into minimum lanes
+      const lanes: Task[][] = [];
+      sortedTasks.forEach(task => {
+        let placed = false;
+        const taskStart = dayjs(task.startDate.toDate()).startOf('day').toDate().getTime();
+        for (let i = 0; i < lanes.length; i++) {
+          const lastTaskInLane = lanes[i][lanes[i].length - 1];
+          const lastEnd = dayjs(lastTaskInLane.endDate.toDate()).endOf('day').toDate().getTime();
+          if (taskStart >= lastEnd) {
+            lanes[i].push(task);
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) {
+          lanes.push([task]);
+        }
+      });
 
       return {
         id,
@@ -147,7 +188,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
         numLanes: Math.max(1, lanes.length)
       };
     });
-  }, [viewMode, projects, tasks]);
+  }, [viewMode, projects, tasks, windowStart, windowEnd, availableTags]);
 
   return (
     <Box style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
@@ -316,8 +357,8 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
                         const laneTopPct = laneIdx * laneHeightPct;
 
                         return lane.map(task => {
-                          const start = task.startDate.toDate().getTime();
-                          const end = task.endDate.toDate().getTime();
+                          const start = dayjs(task.startDate.toDate()).startOf('day').toDate().getTime();
+                          const end = dayjs(task.endDate.toDate()).endOf('day').toDate().getTime();
 
                           // Skip if task is completely outside window
                           if (end < windowStart || start > windowEnd) return null;
@@ -355,7 +396,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
                                   {task.tags && task.tags.length > 0 && (
                                     <Group gap={4} mt={4}>
                                       {task.tags.map(tagName => {
-                                        const tag = availableTags.find(t => t.name === tagName);
+                                        const tag = availableTags.find(t => t.name === tagName || t.id === tagName);
                                         return (
                                           <Badge 
                                             key={tagName} 
@@ -372,7 +413,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
                                               label: { color: getContrastColor(tag?.color || '#228be6') }
                                             }}
                                           >
-                                            {tagName}
+                                            {tag?.name || tagName}
                                           </Badge>
                                         );
                                       })}

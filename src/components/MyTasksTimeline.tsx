@@ -129,8 +129,8 @@ export default function MyTasksTimeline({
     const filteredTasks = showCompleted ? tasks : tasks.filter(t => t.progress < 100);
     
     return filteredTasks.map(task => {
-      const start = task.startDate.toDate().getTime();
-      const end = task.endDate.toDate().getTime();
+      const start = dayjs(task.startDate.toDate()).startOf('day').toDate().getTime();
+      const end = dayjs(task.endDate.toDate()).endOf('day').toDate().getTime();
 
       const isCompleted = task.progress === 100;
       const isOverdue = !isCompleted && dayjs(task.endDate.toDate()).isBefore(dayjs().tz('America/Sao_Paulo'), 'day');
