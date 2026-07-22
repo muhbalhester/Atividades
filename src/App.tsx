@@ -1046,7 +1046,7 @@ function MainContent() {
             <Loader />
           </Center>
         ) : activeView === 'dashboard' ? (
-          <Box style={{ flex: 1, overflow: 'hidden' }} p="md">
+          <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }} p="md">
             <Dashboard 
               projects={projects} 
               tasks={tasks} 

@@ -191,7 +191,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
   }, [viewMode, projects, tasks, windowStart, windowEnd, availableTags]);
 
   return (
-    <Box style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+    <Box style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, overflow: 'hidden' }}>
       {/* Header / Controls */}
       <Paper p="md" shadow="xs" withBorder radius={0} mb="md">
         <Group justify="space-between">
@@ -246,12 +246,12 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
       </Paper>
 
       {/* Main Content Area with Sidebar */}
-      <Group align="stretch" style={{ flex: 1, overflow: 'hidden' }} wrap="nowrap" gap="md">
+      <Group align="stretch" style={{ flex: 1, minHeight: 0, overflow: 'hidden' }} wrap="nowrap" gap="md">
         {/* Timeline Grid (3/4) */}
-        <Paper style={{ flex: 3, display: 'flex', flexDirection: 'column', overflow: 'hidden' }} withBorder radius={0}>
+        <Paper style={{ flex: 3, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }} withBorder radius={0}>
           {/* Scrollable Area containing both Header and Body to ensure alignment */}
-          <ScrollArea style={{ flex: 1 }}>
-            <Box style={{ position: 'relative', width: '100%' }}>
+          <ScrollArea style={{ flex: 1, minHeight: 0 }} type="auto" offsetScrollbars>
+            <Box style={{ position: 'relative', width: '100%', minWidth: Math.max(700, columnCount * 45 + 180) }}>
               {/* Grid Header - Sticky at top */}
               <Box style={{ 
                 display: 'flex', 
@@ -261,7 +261,16 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
                 top: 0,
                 backgroundColor: colorScheme === 'dark' ? 'var(--mantine-color-dark-7)' : 'white'
               }}>
-                <Box style={{ width: 180, flexShrink: 0, borderRight: '1px solid var(--mantine-color-default-border)', backgroundColor: colorScheme === 'dark' ? 'var(--mantine-color-dark-8)' : 'var(--mantine-color-gray-0)', padding: '8px 12px' }}>
+                <Box style={{ 
+                  width: 180, 
+                  flexShrink: 0, 
+                  borderRight: '1px solid var(--mantine-color-default-border)', 
+                  backgroundColor: colorScheme === 'dark' ? 'var(--mantine-color-dark-8)' : 'var(--mantine-color-gray-0)', 
+                  padding: '8px 12px',
+                  position: 'sticky',
+                  left: 0,
+                  zIndex: 25
+                }}>
                   <Text size="xs" fw={700} tt="uppercase" c="dimmed">
                     {viewMode === 'process' ? 'Processo / Projeto' : 'Etiqueta'}
                   </Text>
@@ -328,7 +337,9 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
                         display: 'flex',
                         alignItems: 'center',
                         backgroundColor: colorScheme === 'dark' ? 'var(--mantine-color-dark-6)' : 'white',
-                        zIndex: 3
+                        position: 'sticky',
+                        left: 0,
+                        zIndex: 10
                       }}>
                       <Group gap="xs" wrap="nowrap" align="flex-start">
                         <Box mt={3}>
@@ -462,9 +473,9 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
       </Paper>
 
         {/* Sidebar (1/4) */}
-        <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '16px', overflow: 'hidden' }}>
+        <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '16px', overflow: 'hidden', minHeight: 0 }}>
           {/* Overdue Tasks Section */}
-          <Paper withBorder radius={0} style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <Paper withBorder radius={0} style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0 }}>
             <Box p="xs" style={{ borderBottom: '1px solid var(--mantine-color-default-border)', backgroundColor: colorScheme === 'dark' ? 'var(--mantine-color-dark-7)' : 'var(--mantine-color-gray-0)' }}>
               <Group gap="xs">
                 <IconAlertCircle size={18} color="var(--mantine-color-red-6)" />
@@ -472,7 +483,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
                 <Badge color="red" size="xs" variant="filled" radius={0} styles={{ label: { color: '#ffffff' } }}>{overdueTasks.length}</Badge>
               </Group>
             </Box>
-            <ScrollArea style={{ flex: 1 }} p="xs">
+            <ScrollArea style={{ flex: 1, minHeight: 0 }} p="xs" type="auto">
               <Stack gap="xs">
                 {overdueTasks.length > 0 ? (
                   overdueTasks.map(task => (
@@ -496,14 +507,14 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
           </Paper>
 
           {/* Recent Updates Section */}
-          <Paper withBorder radius={0} style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <Paper withBorder radius={0} style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0 }}>
             <Box p="xs" style={{ borderBottom: '1px solid var(--mantine-color-default-border)', backgroundColor: colorScheme === 'dark' ? 'var(--mantine-color-dark-7)' : 'var(--mantine-color-gray-0)' }}>
               <Group gap="xs">
                 <IconHistory size={18} color="var(--mantine-color-blue-6)" />
                 <Text fw={700} size="sm">Últimas Atualizações (5d)</Text>
               </Group>
             </Box>
-            <ScrollArea style={{ flex: 1 }} p="xs">
+            <ScrollArea style={{ flex: 1, minHeight: 0 }} p="xs" type="auto">
               <Stack gap="xs">
                 {recentUpdates.length > 0 ? (
                   recentUpdates.map(comment => (
