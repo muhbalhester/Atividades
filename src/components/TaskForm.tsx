@@ -1,37 +1,45 @@
 import { useState, useEffect } from 'react';
-import { Drawer, TextInput, Textarea, Button, Group, Select, MultiSelect, Stack, Paper, Text } from '@mantine/core';
+import { Drawer, TextInput, Textarea, Button, Group, Select, MultiSelect, Stack, Paper, Text, Badge, useMantineColorScheme } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
+import { IconCheck, IconClock, IconCircleDashed, IconTrash } from '@tabler/icons-react';
 import { Project, Task, Tag } from '../types';
 import { getNowSP, toSafeDateSP, startOfDaySP, endOfDaySP } from '../utils';
-import { Timestamp, collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
+import { Timestamp, collection, query, onSnapshot, orderBy } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 
 interface TaskFormProps {
   opened: boolean;
   onClose: () => void;
   onSubmit: (task: Partial<Task>) => void;
+  onDelete?: (taskId: string) => void;
+  onToggleStatus?: (taskId: string, isCompleted: boolean) => void;
   projects: Project[];
   initialTask?: Task | null;
   userId: string;
 }
 
-export default function TaskForm({ opened, onClose, onSubmit, projects, initialTask, userId }: TaskFormProps) {
+export default function TaskForm({ opened, onClose, onSubmit, onDelete, onToggleStatus, projects, initialTask, userId }: TaskFormProps) {
   const env = useDbEnv();
+  const { colorScheme } = useMantineColorScheme();
   const [projectId, setProjectId] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [startDate, setStartDate] = useState<Date | null>(getNowSP());
   const [endDate, setEndDate] = useState<Date | null>(getNowSP());
+  const [progress, setProgress] = useState<number>(0);
   const [tags, setTags] = useState<string[]>([]);
   const [availableTags, setAvailableTags] = useState<Tag[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
 
   useEffect(() => {
     if (opened) {
       setProjectId(initialTask?.projectId || '');
       setTitle(initialTask?.title || '');
       setDescription(initialTask?.description || '');
+      setProgress(initialTask?.progress || 0);
       setError(null);
+      setConfirmDelete(false);
       
       setStartDate(toSafeDateSP(initialTask?.startDate));
       setEndDate(toSafeDateSP(initialTask?.endDate));
@@ -50,6 +58,30 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'tags'));
     return unsubscribe;
   }, [userId, env]);
+
+  const handleToggleStatusClick = () => {
+    const isCurrentlyCompleted = progress === 100;
+    const newProgress = isCurrentlyCompleted ? 0 : 100;
+    setProgress(newProgress);
+
+    if (initialTask?.id) {
+      if (onToggleStatus) {
+        onToggleStatus(initialTask.id, !isCurrentlyCompleted);
+      } else {
+        onSubmit({
+          id: initialTask.id,
+          progress: newProgress,
+        });
+      }
+    }
+  };
+
+  const handleConfirmDeleteClick = () => {
+    if (initialTask?.id && onDelete) {
+      onDelete(initialTask.id);
+      onClose();
+    }
+  };
 
   const handleSubmit = () => {
     if (!projectId || !title || !startDate || !endDate) return;
@@ -71,7 +103,7 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
       description,
       startDate: Timestamp.fromDate(start),
       endDate: Timestamp.fromDate(end),
-      progress: initialTask?.progress || 0,
+      progress: progress,
       tags,
       parentTaskId: initialTask?.parentTaskId || null,
       isFlowTask: initialTask?.isFlowTask || false,
@@ -80,6 +112,8 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
     });
     onClose();
   };
+
+  const isCompleted = progress === 100;
 
   return (
     <Drawer 
@@ -95,9 +129,72 @@ export default function TaskForm({ opened, onClose, onSubmit, projects, initialT
             <Text c="red" size="sm">{error}</Text>
           </Paper>
         )}
+
+        {/* Existing Task Actions Header (Toggle Status & Delete) */}
+        {initialTask?.id && (
+          <Paper p="xs" withBorder bg={colorScheme === 'dark' ? 'var(--mantine-color-dark-6)' : 'var(--mantine-color-gray-0)'} radius={0}>
+            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+              <Group gap="xs">
+                <Text size="xs" fw={700} c="dimmed">Status:</Text>
+                <Badge 
+                  color={isCompleted ? 'green' : 'orange'} 
+                  variant="filled" 
+                  radius={0}
+                  leftSection={isCompleted ? <IconCheck size={12} /> : <IconClock size={12} />}
+                >
+                  {isCompleted ? 'CONCLUÍDA' : 'PENDENTE'}
+                </Badge>
+              </Group>
+
+              <Group gap="xs">
+                <Button
+                  size="xs"
+                  radius={0}
+                  variant="light"
+                  color={isCompleted ? 'orange' : 'green'}
+                  leftSection={isCompleted ? <IconCircleDashed size={14} /> : <IconCheck size={14} />}
+                  onClick={handleToggleStatusClick}
+                >
+                  {isCompleted ? 'Marcar como Pendente' : 'Marcar como Concluída'}
+                </Button>
+
+                {onDelete && (
+                  <Button
+                    size="xs"
+                    radius={0}
+                    variant="light"
+                    color="red"
+                    leftSection={<IconTrash size={14} />}
+                    onClick={() => setConfirmDelete(prev => !prev)}
+                  >
+                    Excluir
+                  </Button>
+                )}
+              </Group>
+            </Group>
+
+            {confirmDelete && (
+              <Paper mt="xs" p="xs" withBorder radius={0} style={{ borderColor: 'var(--mantine-color-red-6)', backgroundColor: colorScheme === 'dark' ? 'rgba(255,0,0,0.1)' : '#fff5f5' }}>
+                <Stack gap="xs">
+                  <Text size="xs" fw={600} c="red">
+                    Tem certeza de que deseja excluir esta tarefa de forma permanente?
+                  </Text>
+                  <Group justify="flex-end" gap="xs">
+                    <Button size="compact-xs" variant="default" radius={0} onClick={() => setConfirmDelete(false)}>
+                      Cancelar
+                    </Button>
+                    <Button size="compact-xs" color="red" radius={0} onClick={handleConfirmDeleteClick}>
+                      Sim, Excluir
+                    </Button>
+                  </Group>
+                </Stack>
+              </Paper>
+            )}
+          </Paper>
+        )}
         
         {initialTask?.isFlowTask && (
-          <Paper p="xs" withBorder style={{ borderColor: '#40c057', backgroundColor: '#ebfbee' }}>
+          <Paper p="xs" withBorder radius={0} style={{ borderColor: '#40c057', backgroundColor: '#ebfbee' }}>
             <Text c="green" size="xs" fw={600}>
               Esta é uma tarefa fixa baseada num fluxo de trabalho padronizado. O título, projeto e datas são fixos e não podem ser alterados. Somente descrição e etiquetas são editáveis.
             </Text>

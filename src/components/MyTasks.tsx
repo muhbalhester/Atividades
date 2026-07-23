@@ -32,16 +32,18 @@ import { collection, onSnapshot, query, orderBy, updateDoc, doc } from 'firebase
 import { Project, Task, Tag, DepartmentTask } from '../types';
 import { getContrastColor } from '../utils';
 import dayjs from 'dayjs';
-import MyTasksTimeline from './MyTasksTimeline';
+import GanttChart from './GanttChart';
 
 interface MyTasksProps {
   user: any;
   projects: Project[];
   tasks: Task[];
   tags: Tag[];
+  onTaskClick?: (task: Task) => void;
+  onProjectClick?: (projectId: string) => void;
 }
 
-export default function MyTasks({ user, projects, tasks, tags }: MyTasksProps) {
+export default function MyTasks({ user, projects, tasks, tags, onTaskClick, onProjectClick }: MyTasksProps) {
   const env = useDbEnv();
   const { colorScheme } = useMantineColorScheme();
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
@@ -153,9 +155,9 @@ export default function MyTasks({ user, projects, tasks, tags }: MyTasksProps) {
   }, [userTags]);
 
   return (
-    <Box style={{ flex: 1, display: 'flex', flexDirection: 'column' }} p="xs">
+    <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }} p="xs">
       {/* Top Banner / Title */}
-      <Group justify="space-between" mb="lg" wrap="wrap" gap="md">
+      <Group justify="space-between" mb="md" wrap="wrap" gap="md">
         <Box>
           <Text fw={700} size="xl" mb={4}>Minhas Tarefas</Text>
           <Text size="xs" c="dimmed">
@@ -194,11 +196,11 @@ export default function MyTasks({ user, projects, tasks, tags }: MyTasksProps) {
           Selecione um responsável acima para visualizar suas tarefas atribuídas.
         </Alert>
       ) : (
-        <Grid gutter="md" style={{ flex: 1 }}>
+        <Box style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'row', gap: '16px', overflow: 'hidden' }}>
           
           {/* Section 1: Project Tasks (Tarefas de Projetos) */}
-          <Grid.Col span={{ base: 12, md: 8 }}>
-            <Paper shadow="xs" withBorder p="md" radius={0} style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+          <Box style={{ flex: '2 1 0%', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <Paper shadow="xs" withBorder p="md" radius={0} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
               <Group justify="space-between" mb="md" pb="xs" style={{ borderBottom: '1px solid var(--mantine-color-default-border)' }}>
                 <Group gap="xs">
                   <IconFolder size={20} color="#228be6" />
@@ -209,28 +211,31 @@ export default function MyTasks({ user, projects, tasks, tags }: MyTasksProps) {
                 </Badge>
               </Group>
 
-              <Box style={{ flex: 1, overflow: 'hidden', height: 'calc(100vh - 260px)', minHeight: 450 }}>
+              <Box style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                 {filteredProjectTasks.length === 0 ? (
                   <Box py="xl" ta="center">
                     <Text size="sm" c="dimmed" fs="italic">Nenhuma tarefa de projeto vinculada a esta etiqueta.</Text>
                   </Box>
                 ) : (
-                  <MyTasksTimeline 
+                  <GanttChart 
                     tasks={filteredProjectTasks}
                     projects={projects}
-                    onTaskClick={handleToggleProjectTaskComplete}
-                    showCompleted={showCompleted}
-                    onToggleShowCompleted={setShowCompleted}
-                    userId={user.uid}
+                    tags={tags}
+                    onTaskClick={onTaskClick || handleToggleProjectTaskComplete}
+                    onProjectClick={onProjectClick}
+                    initialMode="categorized"
+                    initialGroupBy="project"
+                    initialDaysToShow={15}
+                    initialShowCompleted={showCompleted}
                   />
                 )}
               </Box>
             </Paper>
-          </Grid.Col>
+          </Box>
 
           {/* Section 2: Department Tasks (Tarefas do Departamento) */}
-          <Grid.Col span={{ base: 12, md: 4 }}>
-            <Paper shadow="xs" withBorder p="md" radius={0} style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+          <Box style={{ flex: '1 1 0%', minWidth: 260, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <Paper shadow="xs" withBorder p="md" radius={0} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
               <Group justify="space-between" mb="md" pb="xs" style={{ borderBottom: '1px solid var(--mantine-color-default-border)' }}>
                 <Group gap="xs">
                   <IconChecks size={20} color="#12b886" />
@@ -246,7 +251,7 @@ export default function MyTasks({ user, projects, tasks, tags }: MyTasksProps) {
                   <Loader size="sm" />
                 </Box>
               ) : (
-                <Stack gap="sm" style={{ flex: 1, overflowY: 'auto', maxHeight: 'calc(100vh - 220px)' }}>
+                <Stack gap="sm" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
                   {filteredDeptTasks.length === 0 ? (
                     <Box py="xl" ta="center">
                       <Text size="sm" c="dimmed" fs="italic">Nenhuma tarefa de departamento vinculada a esta etiqueta.</Text>
@@ -339,8 +344,8 @@ export default function MyTasks({ user, projects, tasks, tags }: MyTasksProps) {
                 </Stack>
               )}
             </Paper>
-          </Grid.Col>
-        </Grid>
+          </Box>
+        </Box>
       )}
     </Box>
   );

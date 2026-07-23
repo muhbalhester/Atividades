@@ -97,6 +97,7 @@ import {
 } from 'firebase/firestore';
 import { Project, Task, Tag, GanttTask, ProjectComment, Demand, Flow, FlowTask, Priority } from './types';
 import CustomTimeline from './components/CustomTimeline';
+import GanttChart from './components/GanttChart';
 import Comments from './components/Comments';
 import ProjectForm from './components/ProjectForm';
 import TaskForm from './components/TaskForm';
@@ -1040,13 +1041,13 @@ function MainContent() {
         </AppShell.Section>
       </AppShell.Navbar>
 
-      <AppShell.Main style={{ height: 'calc(100vh - 60px)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      <AppShell.Main style={{ height: '100vh', maxHeight: '100vh', boxSizing: 'border-box', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         {loading ? (
           <Center h="100%">
             <Loader />
           </Center>
         ) : activeView === 'dashboard' ? (
-          <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }} p="md">
+          <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
             <Dashboard 
               projects={projects} 
               tasks={tasks} 
@@ -1057,16 +1058,18 @@ function MainContent() {
             />
           </Box>
         ) : activeView === 'my_tasks' ? (
-          <Box style={{ flex: 1, overflow: 'hidden' }} p="md">
+          <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
             <MyTasks 
               user={user}
               projects={projects}
               tasks={tasks}
               tags={tags}
+              onTaskClick={(task) => { setEditingTask(task); setTaskModalOpened(true); }}
+              onProjectClick={(projectId) => { setSelectedProjectId(projectId); setActiveView('projects'); }}
             />
           </Box>
         ) : activeView === 'dept_tasks' ? (
-          <Box style={{ flex: 1, overflow: 'hidden' }}>
+          <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto' }}>
             <DeptTasks user={user} />
           </Box>
         ) : activeView === 'projects_list' ? (
@@ -1636,13 +1639,17 @@ function MainContent() {
                   </Box>
                   <Box style={{ flex: 1, overflow: 'hidden' }}>
                     {filteredTasks.length > 0 ? (
-                      <CustomTimeline 
-                        tasks={filteredTasks} 
+                      <GanttChart 
+                        tasks={filteredTasks}
+                        projects={projects}
+                        tags={tags}
                         onTaskClick={(task) => { setEditingTask(task); setTaskModalOpened(true); }}
+                        initialMode="continuous"
+                        allowModeSwitch={false}
+                        initialDaysToShow={15}
                         showCompleted={showCompleted}
-                        onToggleShowCompleted={setShowCompleted}
-                        targetDate={timelineTargetDate}
-                        userId={user.uid}
+                        onShowCompletedChange={setShowCompleted}
+                        initialCenterDate={timelineTargetDate || undefined}
                       />
                     ) : (
                       <Center h="100%">
@@ -1847,6 +1854,8 @@ function MainContent() {
           opened={taskModalOpened} 
           onClose={() => setTaskModalOpened(false)} 
           onSubmit={editingTask?.id ? handleUpdateTask : handleAddTask}
+          onDelete={handleDeleteTask}
+          onToggleStatus={(taskId, isCompleted) => handleUpdateTask({ id: taskId, progress: isCompleted ? 100 : 0 })}
           projects={projects}
           initialTask={editingTask}
           userId={user.uid}
