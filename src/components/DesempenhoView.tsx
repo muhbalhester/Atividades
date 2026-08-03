@@ -526,7 +526,7 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
           <Group justify="space-between" align="flex-start">
             <Stack gap={4}>
               <Text c="dimmed" size="xs" tt="uppercase" fw={700}>Compras Vinculadas</Text>
-              <Title order={3} size="h1" fw={900} c="orange.7">{stats.totalPurchases}</Title>
+              <Title order={3} size="h1" fw={900} c="orange">{stats.totalPurchases}</Title>
               <Text size="xs" c="dimmed" mt={4}>Itens nos fluxos de compras no período</Text>
             </Stack>
             <ThemeIcon color="orange" variant="light" size="xl" radius={0}>
@@ -539,7 +539,7 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
           <Group justify="space-between" align="flex-start">
             <Stack gap={4}>
               <Text c="dimmed" size="xs" tt="uppercase" fw={700}>Projetos Criados</Text>
-              <Title order={3} size="h1" fw={900} c="grape.7">{stats.totalProjects}</Title>
+              <Title order={3} size="h1" fw={900} c="grape">{stats.totalProjects}</Title>
               <Text size="xs" c="dimmed" mt={4}>Planos de ação e cronogramas iniciados</Text>
             </Stack>
             <ThemeIcon color="grape" variant="light" size="xl" radius={0}>
@@ -553,7 +553,7 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
             <Stack gap={4}>
               <Text c="dimmed" size="xs" tt="uppercase" fw={700}>Tempo de Encaminhamento</Text>
               {stats.avgForwardDays > 0 ? (
-                <Title order={3} size="h1" fw={900} c="green.7">
+                <Title order={3} size="h1" fw={900} c="green">
                   {stats.avgForwardDays} <span style={{ fontSize: '14px', fontWeight: 500 }}>dias</span>
                 </Title>
               ) : (
@@ -609,15 +609,15 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
 
           {/* Render the Custom High-fidelity Graph Rows */}
           <Box style={{ display: 'flex', flexDirection: 'column', gap: '4px', minHeight: '180px' }}>
-            <div style={{ height: '240px', width: '100%', position: 'relative', display: 'flex', borderBottom: '1px solid #dee2e6' }}>
+            <div style={{ height: '240px', width: '100%', position: 'relative', display: 'flex', borderBottom: '1px solid var(--mantine-color-default-border)' }}>
               
               {/* Y-Axis lines and numbers */}
               <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', pointerEvents: 'none' }}>
                 {[0, 0.25, 0.5, 0.75, 1].map((ratio, idx) => {
                   const val = Math.round(chartMaxValue * (1 - ratio));
                   return (
-                    <div key={idx} style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'flex-start', borderTop: ratio > 0 ? '1px dashed #e9ecef' : '0' }}>
-                      <Text size="10px" c="dimmed" style={{ position: 'absolute', left: 4, top: ratio === 1 ? -16 : -4, zIndex: 10, backgroundColor: 'rgba(255, 255, 255, 0.85)', padding: '0 4px', borderRadius: '2px' }}>
+                    <div key={idx} style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'flex-start', borderTop: ratio > 0 ? '1px dashed var(--mantine-color-default-border)' : '0' }}>
+                      <Text size="10px" c="dimmed" style={{ position: 'absolute', left: 4, top: ratio === 1 ? -16 : -4, zIndex: 10, backgroundColor: 'var(--mantine-color-body)', padding: '0 4px', borderRadius: '2px' }}>
                         {val}
                       </Text>
                     </div>
@@ -888,7 +888,7 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
         </Group>
 
         {flowAnalytics.flowsSummary.length === 0 ? (
-          <Paper p="xl" py="lg" withBorder bg="gray.0" style={{ borderStyle: 'dashed' }} radius={0} mt="lg">
+          <Paper p="xl" py="lg" withBorder bg="var(--mantine-color-default-hover)" style={{ borderStyle: 'dashed' }} radius={0} mt="lg">
             <Stack align="center" gap="xs">
               <IconHourglassLow size={40} className="text-gray-400" />
               <Text size="sm" fw={700} c="dimmed" ta="center">Nenhum fluxo de trabalho instanciado ainda.</Text>
@@ -901,7 +901,7 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
           <Stack gap="xl" mt="lg">
             {/* Aggregate Flow KPIs */}
             <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
-              <Paper p="md" withBorder radius={0} bg="gray.0">
+              <Paper p="md" withBorder radius={0} bg="var(--mantine-color-default-hover)">
                 <Group gap={12}>
                   <ThemeIcon color="grape" size="lg" radius={0} variant="light">
                     <IconGitBranch size={18} />
@@ -914,20 +914,20 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
                 </Group>
               </Paper>
 
-              <Paper p="md" withBorder radius={0} bg="gray.0">
+              <Paper p="md" withBorder radius={0} bg="var(--mantine-color-default-hover)">
                 <Group gap={12}>
                   <ThemeIcon color="indigo" size="lg" radius={0} variant="light">
                     <IconClock size={18} />
                   </ThemeIcon>
                   <div>
                     <Text size="xs" c="dimmed" tt="uppercase" fw={700}>Média Geral do Ciclo</Text>
-                    <Title order={4} size="h3" fw={900} c="indigo.8">{flowAnalytics.overallAvgDuration} dias</Title>
+                    <Title order={4} size="h3" fw={900} c="indigo">{flowAnalytics.overallAvgDuration} dias</Title>
                     <Text size="10px" c="dimmed">Tempo esperado dos fluxogramas combinados</Text>
                   </div>
                 </Group>
               </Paper>
 
-              <Paper p="md" withBorder radius={0} bg="gray.0">
+              <Paper p="md" withBorder radius={0} bg="var(--mantine-color-default-hover)">
                 <Group gap={12}>
                   <ThemeIcon color="teal" size="lg" radius={0} variant="light">
                     <IconListNumbers size={18} />
@@ -936,7 +936,7 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
                     <Text size="xs" c="dimmed" tt="uppercase" fw={700}>Fluxo Mais Rápido (Média)</Text>
                     {flowAnalytics.shortestFlow ? (
                       <div>
-                        <Title order={4} size="h3" fw={900} c="emerald.8">{flowAnalytics.shortestFlow.avg} dias</Title>
+                        <Title order={4} size="h3" fw={900} c="teal">{flowAnalytics.shortestFlow.avg} dias</Title>
                         <Text size="10px" c="dimmed" truncate style={{ maxWidth: '180px' }} title={flowAnalytics.shortestFlow.name}>
                           {flowAnalytics.shortestFlow.name}
                         </Text>
@@ -966,7 +966,7 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
                       <Paper key={flow.id} p="xs" withBorder radius={0} style={{ position: 'relative' }}>
                         <Group justify="space-between" align="flex-start" wrap="nowrap" mb={6}>
                           <div>
-                            <Text size="xs" fw={700} c="teal.8" truncate style={{ maxWidth: '280px' }}>
+                            <Text size="xs" fw={700} c="teal" truncate style={{ maxWidth: '280px' }}>
                               {flow.name}
                             </Text>
                             <Text size="10px" c="dimmed" lineClamp={1}>
@@ -981,7 +981,7 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
                         <SimpleGrid cols={3} mb="sm" spacing="xs">
                           <div>
                             <Text size="9px" c="dimmed" tt="uppercase" fw={700}>Duração Média</Text>
-                            <Text size="sm" fw={800} c="dark">{flow.avgDuration} dias</Text>
+                            <Text size="sm" fw={800}>{flow.avgDuration} dias</Text>
                           </div>
                           <div>
                             <Text size="9px" c="dimmed" tt="uppercase" fw={700}>Amplitude Ciclo</Text>
@@ -993,7 +993,7 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
                           </div>
                           <div>
                             <Text size="9px" c="dimmed" tt="uppercase" fw={700}>Conclusão</Text>
-                            <Text size="sm" fw={800} c="teal.8">{flow.completedCount} / {flow.count}</Text>
+                            <Text size="sm" fw={800} c="teal">{flow.completedCount} / {flow.count}</Text>
                           </div>
                         </SimpleGrid>
 
@@ -1023,7 +1023,7 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
                   <Stack gap="xs" style={{ maxHeight: '360px', overflowY: 'auto', paddingRight: '4px' }}>
                     {flowAnalytics.flowsSummary.flatMap(flowModel => 
                       flowModel.instances.map((inst, index) => (
-                        <Paper key={`${flowModel.id}_${inst.project.id}_${index}`} p="xs" withBorder radius={0} bg="gray.0">
+                        <Paper key={`${flowModel.id}_${inst.project.id}_${index}`} p="xs" withBorder radius={0} bg="var(--mantine-color-default-hover)">
                           <Group justify="space-between" align="center" wrap="nowrap" mb={4}>
                             <Text size="xs" fw={700} truncate style={{ maxWidth: '240px' }} title={inst.project.name}>
                               {inst.project.name}
@@ -1047,7 +1047,7 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
                             </Group>
                             <Group gap={4}>
                               <IconClock size={12} className="text-purple-600" />
-                              <Text size="11px" fw={700} c="purple.8">
+                              <Text size="11px" fw={700} c="purple">
                                 {inst.durationDays} {inst.durationDays === 1 ? 'dia' : 'dias'}
                               </Text>
                             </Group>
@@ -1056,7 +1056,7 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
                           <Group gap={4} wrap="nowrap" mt={8} align="center">
                             <Text size="9px" c="dimmed" style={{ flexShrink: 0 }}>Modelo: {flowModel.name}</Text>
                             <Divider style={{ flex: 1 }} variant="dotted" />
-                            <Text size="9px" fw={700} c="dark">{inst.avgProgress}%</Text>
+                            <Text size="9px" fw={700}>{inst.avgProgress}%</Text>
                           </Group>
                           <Progress value={inst.avgProgress} size={3} color={inst.isCompleted ? 'teal' : 'purple'} radius={0} mt={2} />
                         </Paper>
@@ -1086,7 +1086,7 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
         </Group>
 
         {userTagsAnalytics.tagsData.length === 0 ? (
-          <Paper p="xl" py="lg" withBorder bg="gray.0" style={{ borderStyle: 'dashed' }} radius={0} mt="lg">
+          <Paper p="xl" py="lg" withBorder bg="var(--mantine-color-default-hover)" style={{ borderStyle: 'dashed' }} radius={0} mt="lg">
             <Stack align="center" gap="xs">
               <IconTag size={40} className="text-gray-400" />
               <Text size="sm" fw={700} c="dimmed" ta="center">Nenhuma etiqueta de usuário cadastrada ou com tarefas.</Text>
@@ -1099,7 +1099,7 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
           <Stack gap="xl" mt="lg">
             {/* Aggregate Tags KPIs */}
             <SimpleGrid cols={{ base: 1, sm: 4 }} spacing="md">
-              <Paper p="md" withBorder radius={0} bg="gray.0">
+              <Paper p="md" withBorder radius={0} bg="var(--mantine-color-default-hover)">
                 <Group gap={12}>
                   <ThemeIcon color="blue" size="lg" radius={0} variant="light">
                     <IconTag size={18} />
@@ -1112,40 +1112,40 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
                 </Group>
               </Paper>
 
-              <Paper p="md" withBorder radius={0} bg="gray.0">
+              <Paper p="md" withBorder radius={0} bg="var(--mantine-color-default-hover)">
                 <Group gap={12}>
                   <ThemeIcon color="teal" size="lg" radius={0} variant="light">
                     <IconCheck size={18} />
                   </ThemeIcon>
                   <div>
                     <Text size="xs" c="dimmed" tt="uppercase" fw={700}>Concluídas</Text>
-                    <Title order={4} size="h3" fw={900} c="teal.8">{userTagsAnalytics.totalCompletedUserTags}</Title>
+                    <Title order={4} size="h3" fw={900} c="teal">{userTagsAnalytics.totalCompletedUserTags}</Title>
                     <Text size="10px" c="dimmed">Métricas de sucesso agregadas</Text>
                   </div>
                 </Group>
               </Paper>
 
-              <Paper p="md" withBorder radius={0} bg="gray.0">
+              <Paper p="md" withBorder radius={0} bg="var(--mantine-color-default-hover)">
                 <Group gap={12}>
                   <ThemeIcon color="yellow" size="lg" radius={0} variant="light">
                     <IconHourglassLow size={18} />
                   </ThemeIcon>
                   <div>
                     <Text size="xs" c="dimmed" tt="uppercase" fw={700}>Pendentes</Text>
-                    <Title order={4} size="h3" fw={900} c="yellow.8">{userTagsAnalytics.totalPendingUserTags}</Title>
+                    <Title order={4} size="h3" fw={900} c="yellow">{userTagsAnalytics.totalPendingUserTags}</Title>
                     <Text size="10px" c="dimmed">Trabalhos em andamento</Text>
                   </div>
                 </Group>
               </Paper>
 
-              <Paper p="md" withBorder radius={0} bg="gray.0">
+              <Paper p="md" withBorder radius={0} bg="var(--mantine-color-default-hover)">
                 <Group gap={12}>
                   <ThemeIcon color="red" size="lg" radius={0} variant="light">
                     <IconAlertCircle size={18} />
                   </ThemeIcon>
                   <div>
                     <Text size="xs" c="dimmed" tt="uppercase" fw={700}>Atrasadas</Text>
-                    <Title order={4} size="h3" fw={900} c="red.8">{userTagsAnalytics.totalOverdueUserTags}</Title>
+                    <Title order={4} size="h3" fw={900} c="red">{userTagsAnalytics.totalOverdueUserTags}</Title>
                     <Text size="10px" c="dimmed">Atenção requerida imediata</Text>
                   </div>
                 </Group>
@@ -1156,7 +1156,7 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
             <Paper withBorder radius={0} style={{ overflowX: 'auto' }}>
               <Table striped highlightOnHover>
                 <Table.Thead>
-                  <Table.Tr style={{ backgroundColor: 'var(--mantine-color-gray-1)' }}>
+                  <Table.Tr style={{ backgroundColor: 'var(--mantine-color-default-hover)' }}>
                     <Table.Th style={{ width: '220px' }}>Etiqueta de Usuário</Table.Th>
                     <Table.Th style={{ width: '120px', textAlign: 'center' }}>Total</Table.Th>
                     <Table.Th style={{ width: '120px', textAlign: 'center' }}>Concluídas</Table.Th>
@@ -1185,23 +1185,23 @@ export default function DesempenhoView({ demands, projects, tasks, flows = [], t
                       <Table.Td style={{ textAlign: 'center', fontWeight: 600 }}>{total}</Table.Td>
                       <Table.Td style={{ textAlign: 'center' }}>
                         <Group justify="center" gap={4}>
-                          <Text size="sm" fw={600} c={completed > 0 ? 'teal.8' : 'dimmed'}>{completed}</Text>
+                          <Text size="sm" fw={600} c={completed > 0 ? 'teal' : 'dimmed'}>{completed}</Text>
                           {completed > 0 && <IconCheck size={14} className="text-teal-600" />}
                         </Group>
                       </Table.Td>
                       <Table.Td style={{ textAlign: 'center' }}>
-                        <Text size="sm" fw={600} c={pending > 0 ? 'yellow.8' : 'dimmed'}>{pending}</Text>
+                        <Text size="sm" fw={600} c={pending > 0 ? 'yellow' : 'dimmed'}>{pending}</Text>
                       </Table.Td>
                       <Table.Td style={{ textAlign: 'center' }}>
                         <Group justify="center" gap={4}>
-                          <Text size="sm" fw={600} c={overdue > 0 ? 'red.8' : 'dimmed'}>{overdue}</Text>
+                          <Text size="sm" fw={600} c={overdue > 0 ? 'red' : 'dimmed'}>{overdue}</Text>
                           {overdue > 0 && <IconAlertCircle size={14} className="text-red-600" />}
                         </Group>
                       </Table.Td>
                       <Table.Td>
                         <Stack gap={4}>
                           <Group justify="space-between" gap={0}>
-                            <Text size="xs" fw={700} c={completionRate === 100 ? 'teal.8' : 'dark'}>
+                            <Text size="xs" fw={700} c={completionRate === 100 ? 'teal' : undefined}>
                               {completionRate}%
                             </Text>
                           </Group>

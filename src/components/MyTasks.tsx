@@ -46,7 +46,26 @@ interface MyTasksProps {
 export default function MyTasks({ user, projects, tasks, tags, onTaskClick, onProjectClick }: MyTasksProps) {
   const env = useDbEnv();
   const { colorScheme } = useMantineColorScheme();
-  const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
+  const [selectedTagId, setSelectedTagId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('my_tasks_selected_tag_id') || null;
+    } catch {
+      return null;
+    }
+  });
+
+  const handleSelectTag = (val: string | null) => {
+    setSelectedTagId(val);
+    try {
+      if (val) {
+        localStorage.setItem('my_tasks_selected_tag_id', val);
+      } else {
+        localStorage.removeItem('my_tasks_selected_tag_id');
+      }
+    } catch {
+      // Ignore localStorage errors if any
+    }
+  };
   const [showCompleted, setShowCompleted] = useState(true);
   
   // Department Tasks state
@@ -85,10 +104,13 @@ export default function MyTasks({ user, projects, tasks, tags, onTaskClick, onPr
     return tags.filter(t => t.type === 'user');
   }, [tags]);
 
-  // Auto-select the first user tag if none selected
+  // Auto-select tag or restore persisted tag
   useEffect(() => {
-    if (userTags.length > 0 && !selectedTagId) {
-      setSelectedTagId(userTags[0].id);
+    if (userTags.length > 0) {
+      const exists = userTags.some(t => t.id === selectedTagId);
+      if (!selectedTagId || !exists) {
+        handleSelectTag(userTags[0].id);
+      }
     }
   }, [userTags, selectedTagId]);
 
@@ -172,7 +194,7 @@ export default function MyTasks({ user, projects, tasks, tags, onTaskClick, onPr
             placeholder={userTags.length === 0 ? "Nenhuma etiqueta cadastrada" : "Selecione um usuário..."}
             data={selectData}
             value={selectedTagId}
-            onChange={(val) => setSelectedTagId(val)}
+            onChange={(val) => handleSelectTag(val)}
             radius={0}
             style={{ flex: 1 }}
             leftSection={<IconUser size={16} color={selectedTag?.color || 'gray'} />}
