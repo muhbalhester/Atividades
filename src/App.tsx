@@ -25,7 +25,8 @@ import {
   Popover,
   Modal,
   Select,
-  Tooltip
+  Tooltip,
+  Anchor
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { 
@@ -806,9 +807,23 @@ function MainContent() {
     >
       <AppShell.Header p="xs">
         <Group justify="space-between" h="100%">
-          <Group>
+          <Group gap="xs">
             <IconTimeline size={28} color="#228be6" />
             <Title order={3}>Atividades</Title>
+            <Anchor
+              href="https://jealous-nylon-208.notion.site/1ff42a3c5fad80feba60cd7bf8fbf6b4?v=1ff42a3c5fad806aa361000c85ddeec7&source=copy_link"
+              target="_blank"
+              rel="noopener noreferrer"
+              size="sm"
+              fw={600}
+              c="blue"
+              underline="hover"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              ml="xs"
+            >
+              Wiki
+              <IconExternalLink size={14} />
+            </Anchor>
             {env === 'test' && (
               <Badge 
                 color="red" 
