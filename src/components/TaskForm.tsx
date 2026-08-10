@@ -196,7 +196,7 @@ export default function TaskForm({ opened, onClose, onSubmit, onDelete, onToggle
         {initialTask?.isFlowTask && (
           <Paper p="xs" withBorder radius={0} style={{ borderColor: '#40c057', backgroundColor: '#ebfbee' }}>
             <Text c="green" size="xs" fw={600}>
-              Esta é uma tarefa fixa baseada num fluxo de trabalho padronizado. O título, projeto e datas são fixos e não podem ser alterados. Somente descrição e etiquetas são editáveis.
+              Esta é uma tarefa de fluxo de trabalho. O projeto, título e data de início são mantidos fixos, mas a data de término, descrição e etiquetas podem ser alteradas.
             </Text>
           </Paper>
         )}
@@ -247,7 +247,6 @@ export default function TaskForm({ opened, onClose, onSubmit, onDelete, onToggle
             required
             radius={0}
             locale="pt-br"
-            disabled={!!initialTask?.isFlowTask}
           />
         </Group>
         <MultiSelect
