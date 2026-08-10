@@ -92,6 +92,7 @@ export default function Dashboard({ projects, tasks, comments, onTaskClick, onPr
             initialGroupBy="project"
             initialDaysToShow={15}
             initialShowCompleted={true}
+            allowFlowFilter={true}
           />
         </Box>
 

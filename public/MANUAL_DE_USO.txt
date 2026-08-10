@@ -1,0 +1,173 @@
+================================================================================
+          MANUAL COMPLETO DE UTILIZAÇÃO DO APLICATIVO DE ATIVIDADES
+================================================================================
+
+1. INTRODUÇÃO E VISÃO GERAL
+--------------------------------------------------------------------------------
+O Sistema de Gestão de Atividades e Projetos é uma plataforma completa desenvolvida
+para o planejamento, acompanhamento e análise de processos, cronogramas, demandas
+e rotinas de trabalho integradas entre departamentos e colaboradores.
+
+Principais objetivos da plataforma:
+- Centralizar o controle de projetos, tarefas e fluxos de trabalho.
+- Oferecer visualizações flexíveis (Kanban, Cronogramas Gantt, Listas e Tabelas).
+- Acompanhar a performance individual, setorial e por processos.
+- Facilitar a comunicação interna por meio de registros diários e comentários.
+
+
+2. ESTRUTURA DA INTERFACE E BARRA SUPERIOR (CABEÇALHO)
+--------------------------------------------------------------------------------
+A barra superior do aplicativo permanece visível em todas as telas e contém:
+
+- LOGO E TÍTULO: Clique para identificar o sistema.
+- LINK "WIKI": Atalho direto localizado ao lado do título para abrir a 
+  documentação central e base de conhecimento externa no Notion em nova aba.
+- INDICADOR DE AMBIENTE:
+  * PRODUÇÃO: Operação padrão com dados oficiais do banco.
+  * TESTE ATIVO (DATABASE ISOLADA): Tarja vermelha destacada informando que 
+    o ambiente de teste/sandbox está ativado, evitando alterações nos dados reais.
+- CAMPO DE BUSCA DE PROJETOS: Digite qualquer termo para pesquisar projetos 
+  rapidamente por nome ou descrição.
+- BOTÃO "+ CRIAR PROJETO": Abre a janela modal para cadastrar um novo projeto 
+  (informando nome, departamento, responsável, datas e descrição).
+- MENU DE DEPURAÇÃO (Ícone de inseto/bug - restrito a usuários autorizados):
+  * Alternância de ambiente (Produção vs. Teste).
+  * Status e teste de reconexão do Firebase.
+  * Acesso ao Gerenciador de Usuários.
+  * Opção de reiniciar dados da aplicação.
+- MODO CLARO / ESCURO (Ícone de Sol / Lua): Alterna o tema visual entre claro e 
+  escuro conforme a preferência do usuário.
+
+
+3. NAVEGAÇÃO LATERAL (MENU PRINCIPAL)
+--------------------------------------------------------------------------------
+O menu lateral permite recolher/expandir as opções para otimizar o espaço em tela.
+Abaixo estão detalhadas todas as telas disponíveis:
+
+3.1. DASHBOARD (PAINEL PRINCIPAL)
+---------------------------------
+Visualização panorâmica da saúde dos projetos e tarefas do sistema.
+- Indicadores Globais (KPIs): Total de Projetos, Tarefas Concluídas, Pendentes
+  e Atrasadas.
+- Gráficos de Distribuição: Detalhamento de tarefas por departamento e responsável.
+- Destaques do Período: Lista rápida de projetos prioritários e comentários recentes.
+
+3.2. MINHAS TAREFAS
+-------------------
+Área focada no acompanhamento individual de cada colaborador.
+- Seleção de Etiqueta do Usuário: Filtre as tarefas atribuídas a você ou a outro
+  colaborador. A etiqueta selecionada é salva automaticamente no navegador
+  (persistente) e será mantida ao recarregar a página.
+- Agrupamento por Status: Tarefas separadas em Atrasadas, Pendentes e Concluídas.
+- Controle de Conclusão: Alterne a exibição para ocultar ou exibir tarefas finalizadas.
+- Ações Rápidas: Clique em qualquer tarefa para abrir os detalhes, editar prazos,
+  alterar status ou adicionar comentários.
+
+3.3. TAREFAS DO DEPARTAMENTO
+----------------------------
+Visão centralizada para gestores e equipes acompanharem todas as atividades vinculadas
+ao seu respectivo departamento.
+- Permite filtrar por departamento específico.
+- Acompanhamento do progresso das metas setoriais.
+
+3.4. VISÃO DIÁRIA
+-----------------
+Ferramenta para organização do trabalho no dia a dia.
+- Exibe os compromissos, entregas e marcos agendados para a data selecionada.
+- Navegação entre dias anteriores e futuros.
+- Registro diário de observações e status de andamento.
+
+3.5. PROJETOS
+-------------
+Listagem completa de todos os planos de ação e projetos cadastrados.
+- Cards informativos exibindo responsável, departamento, progresso %, datas de início/fim
+  e quantidade de atividades associadas.
+- Filtros por Departamento, Status e busca textual.
+- Opções para Editar, Arquivar ou Excluir projetos.
+- Clique no card para abrir a VISÃO DETALHADA DO PROJETO:
+  * Aba Cronograma (Gantt Interativo do Projeto).
+  * Aba Lista de Atividades (Criação, edição, ordenação e checklist).
+  * Aba Comentários e Histórico (Registro de interações e anexos).
+
+3.6. VISÃO CONSOLIDADA
+----------------------
+Tabela matricial de alta densidade que consolida todos os projetos e suas atividades
+em uma única tela.
+- Ideal para reuniões de alinhamento e auditoria geral de prazos.
+- Permite expandir e recolher projetos individualmente.
+
+3.7. GESTOR DE DEMANDAS
+-----------------------
+Módulo para recepção e triagem de solicitações e demandas recebidas de clientes ou setores.
+- Cadastro de novas demandas com prioridade, prazo e solicitante.
+- Status do fluxo: Pendente, Em Análise, Convertida em Projeto, Concluída ou Cancelada.
+- Conversão direta de uma demanda em um novo Projeto com atividades estruturadas.
+
+3.8. DESEMPENHO (ANÁLISES & ANALYTICS)
+--------------------------------------
+Central de inteligência com gráficos e métricas de eficiência.
+- Total de Compras Vinculadas aos fluxos.
+- Projetos Criados e Tempo Médio de Encaminhamento.
+- Gráfico de Evolução Temporal com eixos adaptativos e linhas de tendência.
+- Métricas de Fluxos de Trabalho: Ciclo médio de duração em dias e fluxo mais rápido.
+- Análise de Etiquetas de Usuário: Tabela com taxa de conclusão, pendências e atrasos por etiqueta.
+
+3.9. FLUXOS DE TRABALHO (MODELOS DE PROCESSO)
+---------------------------------------------
+Padronização de processos repetitivos da empresa.
+- Criação de modelos de etapas encadeadas (ex: Processo de Compras, Integração de Funcionários).
+- Instanciação de um fluxo diretamente dentro de um projeto existente, gerando
+  todas as tarefas automaticamente com dependências de datas.
+
+3.10. ETIQUETAS (TAGS)
+----------------------
+Gerenciador central de marcadores e etiquetas do sistema.
+- Etiquetas de Sistema: Utilizadas para categorizar projetos e áreas.
+- Etiquetas de Usuário: Vinculadas a colaboradores para acompanhamento personalizado.
+- Suporte a personalização de cores para identificação visual imediata.
+
+
+4. COMO UTILIZAR O DIAGRAMA DE GANTT (CRONOGRAMA INTERATIVO)
+--------------------------------------------------------------------------------
+O componente de Cronograma Gantt está disponível na visão de projetos e no painel consolidado:
+
+- JANELA TEMPORAL E ZOOM:
+  * Utilize os botões (+) e (-) para aumentar ou diminuir o zoom de dias na tela (de 5 a 60 dias).
+  * Utilize as setas (<) e (>) para navegar pelas datas retroativas ou futuras.
+  * O botão "Hoje" centraliza o cronograma na data atual.
+- MODO DE AGRUPAMENTO:
+  * Agrupar por Projeto, Departamento, Status ou Múltiplo.
+- MODO CORRIDO (CONTINUOUS):
+  * Exibe as barras de tarefas de forma fluida sem divisão em linhas fixas de categoria.
+- INDICADORES VISUAIS DE ATIVIDADES FORA DA JANELA (ETIQUETAS ROXAS / VIOLETA):
+  * Se existirem atividades antes do período visível, uma etiqueta violeta com a quantidade 
+    de atividades ("Anteriores") aparecerá na lateral esquerda do grupo.
+  * Se existirem atividades depois do período visível, uma etiqueta violeta com a quantidade 
+    de atividades ("Futuras") aparecerá na lateral direita do grupo.
+  * Clique na etiqueta para saltar automaticamente para a data da atividade correspondente!
+
+
+5. CRIANDO E GERENCIANDO TAREFAS
+--------------------------------------------------------------------------------
+Para criar ou alterar uma atividade:
+1. Clique no botão "+ Nova Tarefa" no projeto desejado ou dentro de Minhas Tarefas.
+2. Preencha os campos necessários:
+   - Nome da atividade e Descrição detalhada.
+   - Projeto de origem e Departamento.
+   - Responsável (atribuição direta a um colaborador).
+   - Data de Início e Data de Término (com horário limite opcional).
+   - Progresso % (0% a 100%).
+   - Etiquetas vinculadas.
+3. Salve a tarefa. Ela será sincronizada em tempo real para todos os usuários.
+
+
+6. DICAS DE USO E BOAS PRÁTICAS
+--------------------------------------------------------------------------------
+- Consulte a Wiki: Para guias organizacionais complementares, utilize o botão "Wiki" no topo da tela.
+- Mantenha os Prazos Atualizados: Ajuste o progresso e as datas das tarefas diariamente para manter os indicadores do Painel de Desempenho precisos.
+- Use as Etiquetas de Usuário: Ao selecionar sua etiqueta na tela "Minhas Tarefas", a escolha será lembrada na sua próxima sessão.
+- Navegação em Dispositivos Móveis: O menu lateral pode ser recolhido para liberar área útil no celular ou tablet.
+
+================================================================================
+                    FIM DO MANUAL DE UTILIZAÇÃO
+================================================================================

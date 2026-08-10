@@ -27,7 +27,8 @@ import {
   IconUser,
   IconSettings,
   IconEye,
-  IconEyeOff
+  IconEyeOff,
+  IconGitBranch
 } from '@tabler/icons-react';
 import { dayjs, getNowSP, formatDateTimeSP, getContrastColor } from '../utils';
 import { Project, Task, Tag } from '../types';
@@ -45,9 +46,11 @@ export interface GanttChartProps {
   initialCenterDate?: Date | dayjs.Dayjs;
   initialDaysToShow?: number;
   initialShowCompleted?: boolean;
+  initialShowOnlyFlowTasks?: boolean;
 
   // Mode locking control
   allowModeSwitch?: boolean;
+  allowFlowFilter?: boolean;
 
   // Controlled properties
   mode?: 'continuous' | 'categorized';
@@ -60,6 +63,8 @@ export interface GanttChartProps {
   onDaysToShowChange?: (days: number) => void;
   showCompleted?: boolean;
   onShowCompletedChange?: (show: boolean) => void;
+  showOnlyFlowTasks?: boolean;
+  onShowOnlyFlowTasksChange?: (show: boolean) => void;
 
   height?: string | number;
   hideControls?: boolean;
@@ -78,7 +83,9 @@ export default function GanttChart({
   initialCenterDate,
   initialDaysToShow = 15,
   initialShowCompleted = true,
+  initialShowOnlyFlowTasks = false,
   allowModeSwitch = true,
+  allowFlowFilter = true,
   mode,
   onModeChange,
   groupBy,
@@ -89,6 +96,8 @@ export default function GanttChart({
   onDaysToShowChange,
   showCompleted,
   onShowCompletedChange,
+  showOnlyFlowTasks,
+  onShowOnlyFlowTasksChange,
   height = '100%',
   hideControls = false
 }: GanttChartProps) {
@@ -108,6 +117,7 @@ export default function GanttChart({
   }, [initialCenterDate]);
   const [internalDaysToShow, setInternalDaysToShow] = useState<number>(initialDaysToShow);
   const [internalShowCompleted, setInternalShowCompleted] = useState<boolean>(initialShowCompleted);
+  const [internalShowOnlyFlowTasks, setInternalShowOnlyFlowTasks] = useState<boolean>(initialShowOnlyFlowTasks);
 
   // Resolved active options
   const activeMode = mode !== undefined ? mode : internalMode;
@@ -115,6 +125,7 @@ export default function GanttChart({
   const activeCenterDate = centerDate !== undefined ? centerDate : internalCenterDate;
   const activeDaysToShow = daysToShow !== undefined ? daysToShow : internalDaysToShow;
   const activeShowCompleted = showCompleted !== undefined ? showCompleted : internalShowCompleted;
+  const activeShowOnlyFlowTasks = showOnlyFlowTasks !== undefined ? showOnlyFlowTasks : internalShowOnlyFlowTasks;
 
   // State setters helpers
   const handleModeChange = (newMode: 'continuous' | 'categorized') => {
@@ -140,6 +151,11 @@ export default function GanttChart({
   const handleShowCompletedChange = (newShow: boolean) => {
     if (onShowCompletedChange) onShowCompletedChange(newShow);
     else setInternalShowCompleted(newShow);
+  };
+
+  const handleShowOnlyFlowTasksChange = (newShow: boolean) => {
+    if (onShowOnlyFlowTasksChange) onShowOnlyFlowTasksChange(newShow);
+    else setInternalShowOnlyFlowTasks(newShow);
   };
 
   // Navigation handlers
@@ -194,7 +210,12 @@ export default function GanttChart({
       filteredTasks = filteredTasks.filter(t => t.progress < 100);
     }
 
-    // 2. Filter out tasks belonging to archived projects if project exists
+    // 2. Filter only workflow tasks if activeShowOnlyFlowTasks is true
+    if (activeShowOnlyFlowTasks) {
+      filteredTasks = filteredTasks.filter(t => Boolean(t.isFlowTask) || Boolean(t.flowId) || Boolean(t.flowTaskId));
+    }
+
+    // 3. Filter out tasks belonging to archived projects if project exists
     if (projects.length > 0) {
       const activeProjectIds = new Set(projects.filter(p => p.archived !== true).map(p => p.id));
       filteredTasks = filteredTasks.filter(t => !t.projectId || activeProjectIds.has(t.projectId));
@@ -338,6 +359,7 @@ export default function GanttChart({
     activeMode, 
     activeGroupBy, 
     activeShowCompleted, 
+    activeShowOnlyFlowTasks,
     windowStart, 
     windowEnd
   ]);
@@ -394,6 +416,21 @@ export default function GanttChart({
                   )
                 }
               />
+
+              {allowFlowFilter && (
+                <>
+                  <Divider orientation="vertical" />
+                  <Switch
+                    size="xs"
+                    label={activeShowOnlyFlowTasks ? 'Somente Fluxos: Sim' : 'Somente Fluxos: Não'}
+                    checked={activeShowOnlyFlowTasks}
+                    onChange={(e) => handleShowOnlyFlowTasksChange(e.currentTarget.checked)}
+                    thumbIcon={
+                      <IconGitBranch size={12} color={activeShowOnlyFlowTasks ? 'var(--mantine-color-grape-6)' : 'var(--mantine-color-gray-6)'} />
+                    }
+                  />
+                </>
+              )}
             </Group>
 
             {/* Right Controls: Center Date & Zoom */}
@@ -657,6 +694,8 @@ export default function GanttChart({
                           const proj = projectMap.get(task.projectId);
                           const projectName = proj ? proj.name : 'Sem Projeto';
 
+                          const isWorkflowTask = Boolean(task.isFlowTask) || Boolean(task.flowId) || Boolean(task.flowTaskId);
+
                           return (
                             <Tooltip 
                               key={task.id} 
@@ -666,7 +705,14 @@ export default function GanttChart({
                               withinPortal
                               label={
                                 <Stack gap={6} p={4}>
-                                  <Text fw={700} size="sm">{task.title}</Text>
+                                  <Group justify="space-between" align="flex-start">
+                                    <Text fw={700} size="sm">{task.title}</Text>
+                                    {isWorkflowTask && (
+                                      <Badge size="xs" color="grape" variant="filled" radius={0} leftSection={<IconGitBranch size={10} />}>
+                                        Fluxo
+                                      </Badge>
+                                    )}
+                                  </Group>
                                   
                                   <Group gap="xs" align="center">
                                     <Text size="xs" fw={600} c="blue">
@@ -736,9 +782,12 @@ export default function GanttChart({
                                 }}
                                 className="gantt-task-block"
                               >
-                                <Text size="10px" fw={700} c="white" truncate>
-                                  {task.title}
-                                </Text>
+                                <Group gap={4} wrap="nowrap" style={{ width: '100%', overflow: 'hidden' }}>
+                                  {isWorkflowTask && <IconGitBranch size={11} color="white" style={{ flexShrink: 0 }} />}
+                                  <Text size="10px" fw={700} c="white" truncate style={{ flex: 1 }}>
+                                    {task.title}
+                                  </Text>
+                                </Group>
                               </Box>
                             </Tooltip>
                           );
