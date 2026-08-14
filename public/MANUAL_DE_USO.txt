@@ -119,7 +119,25 @@ Padronização de processos repetitivos da empresa.
 - Instanciação de um fluxo diretamente dentro de um projeto existente, gerando
   todas as tarefas automaticamente com dependências de datas.
 
-3.10. ETIQUETAS (TAGS)
+3.10. GERENCIAMENTO DE FLUXOS (MATRIZ PROJETO X USUÁRIO)
+---------------------------------------------------------
+Visualização matricial e analítica dedicada ao acompanhamento exclusivo de tarefas de fluxo.
+- Matriz 3/4 (Esquerda):
+  * Linhas: Projetos ativos que possuem fluxos de trabalho.
+  * Colunas: Etiquetas do tipo usuário (colaboradores) e coluna dedicada a tarefas "Não Atribuídas" (sem responsável).
+  * Células: Blocos interativos com as tarefas de fluxo correspondentes, exibindo
+    status (Concluída, Em Andamento, Atrasada), datas e percentual de progresso.
+  * Filtro de Usuários Visíveis ("Exibir Usuários"): Permite escolher quais colaboradores
+    e/ou coluna de Não Atribuídas devem aparecer na matriz, com busca rápida, ações
+    em massa ("Todos", "C/ Tarefas", "Nenhum") e persistência automática entre sessões.
+  * Filtros dinâmicos adicionais: Busca textual, filtro por fluxo específico, status,
+    ocultar concluídas e ocultar projetos sem tarefas de fluxo.
+- Painel 1/4 (Direita):
+  * Contabilização e ranking de tarefas de fluxo classificadas por usuário e tarefas não atribuídas.
+  * Indicadores de tarefas concluídas, em aberto, atrasadas e barra de progresso.
+  * Filtro interativo: clique no card do usuário ou de tarefas não atribuídas para destacar suas tarefas na matriz.
+
+3.11. ETIQUETAS (TAGS)
 ----------------------
 Gerenciador central de marcadores e etiquetas do sistema.
 - Etiquetas de Sistema: Utilizadas para categorizar projetos e áreas.

@@ -110,6 +110,7 @@ import DemandSelectorModal from './components/DemandSelectorModal';
 import ConsolidatedView from './components/ConsolidatedView';
 import ProjectList from './components/ProjectList';
 import FlowManager from './components/FlowManager';
+import FlowManagementView from './components/FlowManagementView';
 import DesempenhoView from './components/DesempenhoView';
 import DeptTasks from './components/DeptTasks';
 import MyTasks from './components/MyTasks';
@@ -148,7 +149,7 @@ function MainContent() {
   const [demands, setDemands] = useState<Demand[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [projectSearch, setProjectSearch] = useState('');
-  const [activeView, setActiveView] = useState<'projects' | 'projects_list' | 'tags' | 'dashboard' | 'daily' | 'demands' | 'users' | 'consolidated' | 'flows' | 'desempenho' | 'dept_tasks' | 'my_tasks'>('dashboard');
+  const [activeView, setActiveView] = useState<'projects' | 'projects_list' | 'tags' | 'dashboard' | 'daily' | 'demands' | 'users' | 'consolidated' | 'flows' | 'flow_management' | 'desempenho' | 'dept_tasks' | 'my_tasks'>('dashboard');
   const [showCompleted, setShowCompleted] = useState(true);
   const [timelineTargetDate, setTimelineTargetDate] = useState<Date | null>(null);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
@@ -1019,6 +1020,10 @@ function MainContent() {
               setActiveView('flows');
               setSelectedProjectId(null);
             })}
+            {renderNavButton("Gerenciamento de Fluxos", <IconGitBranch size={18} />, activeView === 'flow_management', () => {
+              setActiveView('flow_management');
+              setSelectedProjectId(null);
+            })}
             {renderNavButton("Etiquetas", <IconTags size={18} />, activeView === 'tags', () => setActiveView('tags'))}
           </Stack>
         </AppShell.Section>
@@ -1146,6 +1151,20 @@ function MainContent() {
         ) : activeView === 'flows' ? (
           <Box style={{ flex: 1, overflow: 'hidden' }} p="md">
             <FlowManager user={user} />
+          </Box>
+        ) : activeView === 'flow_management' ? (
+          <Box style={{ flex: 1, overflow: 'hidden' }} p="md">
+            <FlowManagementView
+              projects={projects}
+              tasks={tasks}
+              tags={tags}
+              flows={flows}
+              onTaskClick={(task) => { setEditingTask(task); setTaskModalOpened(true); }}
+              onProjectClick={(projectId) => {
+                setSelectedProjectId(projectId);
+                setActiveView('projects');
+              }}
+            />
           </Box>
         ) : activeView === 'desempenho' ? (
           <Box style={{ flex: 1, overflow: 'hidden' }} p="md">
