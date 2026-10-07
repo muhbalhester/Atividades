@@ -60,7 +60,10 @@ import {
   IconChartBar,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
-  IconChecks
+  IconChecks,
+  IconChevronLeft,
+  IconChevronRight,
+  IconArrowLeft
 } from '@tabler/icons-react';
 import { getContrastColor, getNowTimestampSP } from './utils';
 import { 
@@ -385,6 +388,61 @@ function MainContent() {
   const filteredProjects = useMemo(() => {
     return projects.filter(p => p.name.toLowerCase().includes(projectSearch.toLowerCase()));
   }, [projects, projectSearch]);
+
+  // Active unarchived projects in the exact order as displayed on "Meus Projetos"
+  const activeProjectsList = useMemo(() => {
+    return projects.filter(p => !p.archived);
+  }, [projects]);
+
+  const currentProjectNavIndex = useMemo(() => {
+    if (!selectedProjectId) return -1;
+    return activeProjectsList.findIndex(p => p.id === selectedProjectId);
+  }, [activeProjectsList, selectedProjectId]);
+
+  const prevProject = useMemo(() => {
+    if (currentProjectNavIndex > 0) {
+      return activeProjectsList[currentProjectNavIndex - 1];
+    }
+    return null;
+  }, [activeProjectsList, currentProjectNavIndex]);
+
+  const nextProject = useMemo(() => {
+    if (currentProjectNavIndex >= 0 && currentProjectNavIndex < activeProjectsList.length - 1) {
+      return activeProjectsList[currentProjectNavIndex + 1];
+    }
+    return null;
+  }, [activeProjectsList, currentProjectNavIndex]);
+
+  // Keyboard shortcut navigation (Alt + ArrowLeft / Alt + ArrowRight)
+  useEffect(() => {
+    if (activeView !== 'projects' || !selectedProjectId) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+
+      if (e.altKey && e.key === 'ArrowLeft') {
+        const activeList = projects.filter(p => !p.archived);
+        const idx = activeList.findIndex(p => p.id === selectedProjectId);
+        if (idx > 0) {
+          e.preventDefault();
+          setSelectedProjectId(activeList[idx - 1].id);
+        }
+      } else if (e.altKey && e.key === 'ArrowRight') {
+        const activeList = projects.filter(p => !p.archived);
+        const idx = activeList.findIndex(p => p.id === selectedProjectId);
+        if (idx >= 0 && idx < activeList.length - 1) {
+          e.preventDefault();
+          setSelectedProjectId(activeList[idx + 1].id);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeView, selectedProjectId, projects]);
 
   const filteredTasks = useMemo(() => {
     if (!selectedProjectId) return [];
@@ -1259,10 +1317,160 @@ function MainContent() {
           </Box>
         ) : selectedProjectId ? (
           <Stack gap="md" style={{ flex: 1, overflow: 'hidden' }} p="md">
-            <Group justify="space-between" align="center">
+            {/* Project Navigation Control */}
+            <Paper 
+              p="xs" 
+              withBorder 
+              radius={0}
+              style={{
+                backgroundColor: colorScheme === 'dark' ? 'var(--mantine-color-dark-7)' : 'var(--mantine-color-gray-0)',
+                borderColor: 'var(--mantine-color-default-border)'
+              }}
+            >
+              <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                {/* Left: Voltar para Meus Projetos */}
+                <Group gap="xs" align="center">
+                  <Button
+                    variant="subtle"
+                    size="xs"
+                    color="gray"
+                    radius={0}
+                    leftSection={<IconArrowLeft size={14} />}
+                    onClick={() => {
+                      setSelectedProjectId(null);
+                      setActiveView('projects_list');
+                    }}
+                  >
+                    Meus Projetos
+                  </Button>
+                  <Divider orientation="vertical" />
+                  <Group gap={6} align="center">
+                    <IconFolder size={14} color="#228be6" />
+                    <Text size="xs" fw={600} c="dimmed">
+                      Navegação entre Projetos
+                    </Text>
+                  </Group>
+                </Group>
+
+                {/* Right / Center: Controls (Anterior / Indicador / Próximo / Selecionar) */}
+                <Group gap="xs" align="center" wrap="wrap">
+                  <Tooltip 
+                    label={
+                      prevProject 
+                        ? `Ir para anterior: "${prevProject.name}" (Alt + ←)` 
+                        : currentProjectNavIndex === 0
+                        ? 'Você está no primeiro projeto da lista'
+                        : 'Projeto atual está arquivado'
+                    }
+                    radius={0}
+                  >
+                    <Button
+                      size="xs"
+                      variant="default"
+                      radius={0}
+                      leftSection={<IconChevronLeft size={16} />}
+                      disabled={!prevProject}
+                      onClick={() => prevProject && setSelectedProjectId(prevProject.id)}
+                    >
+                      Projeto Anterior
+                    </Button>
+                  </Tooltip>
+
+                  <Badge 
+                    size="md" 
+                    variant={currentProjectNavIndex !== -1 ? 'light' : 'outline'} 
+                    color={currentProjectNavIndex !== -1 ? 'blue' : 'gray'} 
+                    radius={0}
+                  >
+                    {currentProjectNavIndex !== -1 
+                      ? `${currentProjectNavIndex + 1} de ${activeProjectsList.length}` 
+                      : 'Arquivado (fora da lista ativa)'}
+                  </Badge>
+
+                  <Tooltip 
+                    label={
+                      nextProject 
+                        ? `Ir para próximo: "${nextProject.name}" (Alt + →)` 
+                        : currentProjectNavIndex === activeProjectsList.length - 1
+                        ? 'Você está no último projeto da lista'
+                        : currentProjectNavIndex === -1 && activeProjectsList.length > 0
+                        ? `Ir para o primeiro ativo: "${activeProjectsList[0].name}"`
+                        : 'Sem próximo projeto'
+                    }
+                    radius={0}
+                  >
+                    <Button
+                      size="xs"
+                      variant="default"
+                      radius={0}
+                      rightSection={<IconChevronRight size={16} />}
+                      disabled={!nextProject && !(currentProjectNavIndex === -1 && activeProjectsList.length > 0)}
+                      onClick={() => {
+                        if (nextProject) {
+                          setSelectedProjectId(nextProject.id);
+                        } else if (currentProjectNavIndex === -1 && activeProjectsList.length > 0) {
+                          setSelectedProjectId(activeProjectsList[0].id);
+                        }
+                      }}
+                    >
+                      {currentProjectNavIndex === -1 ? 'Ir para Ativos' : 'Próximo Projeto'}
+                    </Button>
+                  </Tooltip>
+
+                  {activeProjectsList.length > 0 && (
+                    <Select
+                      size="xs"
+                      placeholder="Ir diretamente para..."
+                      value={selectedProjectId || ''}
+                      onChange={(val) => {
+                        if (val) setSelectedProjectId(val);
+                      }}
+                      data={activeProjectsList.map((p, idx) => ({
+                        value: p.id,
+                        label: `${idx + 1}. ${p.name}`
+                      }))}
+                      style={{ width: 220 }}
+                      radius={0}
+                      searchable
+                      nothingFoundMessage="Nenhum projeto encontrado"
+                    />
+                  )}
+                </Group>
+              </Group>
+            </Paper>
+
+            <Group justify="space-between" align="center" wrap="wrap" gap="sm">
               <Box>
-                <Group gap="sm" align="center">
+                <Group gap="sm" align="center" wrap="wrap">
+                  <Tooltip label={prevProject ? `Projeto Anterior: ${prevProject.name}` : 'Primeiro projeto'}>
+                    <ActionIcon 
+                      variant="subtle" 
+                      color="gray"
+                      size="md" 
+                      radius={0}
+                      disabled={!prevProject} 
+                      onClick={() => prevProject && setSelectedProjectId(prevProject.id)}
+                      title="Projeto Anterior"
+                    >
+                      <IconChevronLeft size={20} />
+                    </ActionIcon>
+                  </Tooltip>
+
                   <Title order={2}>{projects.find(p => p.id === selectedProjectId)?.name}</Title>
+
+                  <Tooltip label={nextProject ? `Próximo Projeto: ${nextProject.name}` : 'Último projeto'}>
+                    <ActionIcon 
+                      variant="subtle" 
+                      color="gray"
+                      size="md" 
+                      radius={0}
+                      disabled={!nextProject} 
+                      onClick={() => nextProject && setSelectedProjectId(nextProject.id)}
+                      title="Próximo Projeto"
+                    >
+                      <IconChevronRight size={20} />
+                    </ActionIcon>
+                  </Tooltip>
                   {(() => {
                     const proj = projects.find(p => p.id === selectedProjectId);
                     if (!proj) return null;
