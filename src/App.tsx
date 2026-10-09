@@ -63,7 +63,10 @@ import {
   IconChecks,
   IconChevronLeft,
   IconChevronRight,
-  IconArrowLeft
+  IconArrowLeft,
+  IconArchive,
+  IconArchiveOff,
+  IconUnlink
 } from '@tabler/icons-react';
 import { getContrastColor, getNowTimestampSP } from './utils';
 import { 
@@ -117,6 +120,8 @@ import FlowManagementView from './components/FlowManagementView';
 import DesempenhoView from './components/DesempenhoView';
 import DeptTasks from './components/DeptTasks';
 import MyTasks from './components/MyTasks';
+import EditProjectFlowModal from './components/EditProjectFlowModal';
+import UnlinkProjectFlowModal from './components/UnlinkProjectFlowModal';
 import dayjs from 'dayjs';
 import 'dayjs/locale/pt-br';
 
@@ -239,6 +244,9 @@ function MainContent() {
   const [workflowModalOpened, setWorkflowModalOpened] = useState(false);
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>('');
   const [workflowStartDate, setWorkflowStartDate] = useState<Date | null>(null);
+  const [editFlowModalOpened, setEditFlowModalOpened] = useState(false);
+  const [unlinkFlowModalOpened, setUnlinkFlowModalOpened] = useState(false);
+  const [noFlowModalOpened, setNoFlowModalOpened] = useState(false);
 
   // Reset description edit state when project or view changes
   useEffect(() => {
@@ -765,6 +773,52 @@ function MainContent() {
       setWorkflowStartDate(null);
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, 'tasks');
+    }
+  };
+
+  const handleSaveEditFlow = async (updatedTasks: { id: string; startDate: Date; endDate: Date }[]) => {
+    if (!user || updatedTasks.length === 0) return;
+    try {
+      const batch = writeBatch(db);
+      for (const item of updatedTasks) {
+        const taskRef = doc(db, getColName('tasks'), item.id);
+        batch.update(taskRef, {
+          startDate: Timestamp.fromDate(item.startDate),
+          endDate: Timestamp.fromDate(item.endDate)
+        });
+      }
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, 'tasks');
+    }
+  };
+
+  const handleUnlinkFlow = async () => {
+    if (!user || !selectedProjectId) return;
+    try {
+      const linked = tasks.filter(t => t.projectId === selectedProjectId && (Boolean(t.isFlowTask) || Boolean(t.flowId) || Boolean(t.flowTaskId)));
+      if (linked.length === 0) return;
+
+      const batch = writeBatch(db);
+      for (const t of linked) {
+        const taskRef = doc(db, getColName('tasks'), t.id);
+        const isCompleted = t.progress === 100;
+
+        if (isCompleted) {
+          // Manter como tarefa padrão (remover vínculo de fluxo)
+          batch.update(taskRef, {
+            isFlowTask: false,
+            flowId: deleteField(),
+            flowTaskId: deleteField()
+          });
+        } else {
+          // Excluir tarefas pendentes
+          batch.delete(taskRef);
+        }
+      }
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, 'tasks');
     }
   };
 
@@ -1511,72 +1565,117 @@ function MainContent() {
                 </Group>
               </Box>
               <Group gap="xs" align="center">
-                {(() => {
-                  const proj = projects.find(p => p.id === selectedProjectId);
-                  if (!proj) return null;
-                  return (
-                    <Switch
-                      label="Arquivar Projeto"
-                      checked={!!proj.archived}
-                      onChange={async (event) => {
-                        await handleUpdateProject({ archived: event.currentTarget.checked }, selectedProjectId!);
+                <Menu 
+                  shadow="md" 
+                  width={230} 
+                  position="bottom-end" 
+                  radius={0} 
+                  withinPortal
+                >
+                  <Menu.Target>
+                    <Button 
+                      variant="default" 
+                      radius={0} 
+                      rightSection={<IconChevronDown size={14} />}
+                    >
+                      Ações do Projeto
+                    </Button>
+                  </Menu.Target>
+
+                  <Menu.Dropdown>
+                    <Menu.Item 
+                      leftSection={<IconPlus size={16} />} 
+                      onClick={() => { 
+                        setEditingTask({ projectId: selectedProjectId } as Task); 
+                        setTaskModalOpened(true); 
                       }}
-                      size="sm"
-                      mr="xs"
-                      radius={0}
-                      styles={{
-                        track: { borderRadius: 0 },
-                        thumb: { 
-                          borderRadius: 0,
-                          borderWidth: '0px',
-                          backgroundColor: 'var(--mantine-color-white)'
+                    >
+                      Adicionar Tarefa
+                    </Menu.Item>
+
+                    <Menu.Item 
+                      leftSection={<IconGitBranch size={16} />} 
+                      onClick={() => {
+                        setSelectedWorkflowId('');
+                        setWorkflowStartDate(null);
+                        setWorkflowModalOpened(true);
+                      }}
+                    >
+                      Vincular Fluxo
+                    </Menu.Item>
+
+                    <Menu.Item 
+                      leftSection={<IconEdit size={16} />} 
+                      onClick={() => {
+                        const linked = tasks.filter(t => t.projectId === selectedProjectId && (Boolean(t.isFlowTask) || Boolean(t.flowId) || Boolean(t.flowTaskId)));
+                        if (linked.length === 0) {
+                          setNoFlowModalOpened(true);
+                        } else {
+                          setEditFlowModalOpened(true);
                         }
                       }}
-                    />
-                  );
-                })()}
-                <Button 
-                  leftSection={<IconEdit size={16} />} 
-                  onClick={() => {
-                    const proj = projects.find(p => p.id === selectedProjectId);
-                    if (proj) {
-                      setEditProjTitle(proj.name);
-                      setEditProjPriority(proj.priority);
-                      setEditTitlePriorityModalOpened(true);
-                    }
-                  }} 
-                  color="blue" 
-                  variant="outline"
-                  radius={0}
-                >
-                  Editar Título/Prioridade
-                </Button>
-                <Button 
-                  leftSection={<IconTrash size={16} />} 
-                  onClick={() => {
-                    setConfirmDeleteProjectModalOpened(true);
-                  }} 
-                  color="red" 
-                  variant="outline"
-                  radius={0}
-                >
-                  Excluir Projeto
-                </Button>
-                <Button 
-                  leftSection={<IconGitBranch size={18} />} 
-                  onClick={() => {
-                    setSelectedWorkflowId('');
-                    setWorkflowStartDate(null);
-                    setWorkflowModalOpened(true);
-                  }} 
-                  color="grape" 
-                  radius={0}
-                >
-                  Vincular a Fluxo
-                </Button>
-                <Button leftSection={<IconPlus size={18} />} onClick={() => { setEditingTask({ projectId: selectedProjectId } as Task); setTaskModalOpened(true); }} radius={0}>
-                  Adicionar Tarefa
-                </Button>
+                    >
+                      Editar Fluxo
+                    </Menu.Item>
+
+                    <Menu.Item 
+                      leftSection={<IconUnlink size={16} />} 
+                      onClick={() => {
+                        const linked = tasks.filter(t => t.projectId === selectedProjectId && (Boolean(t.isFlowTask) || Boolean(t.flowId) || Boolean(t.flowTaskId)));
+                        if (linked.length === 0) {
+                          setNoFlowModalOpened(true);
+                        } else {
+                          setUnlinkFlowModalOpened(true);
+                        }
+                      }}
+                    >
+                      Desvincular Fluxo
+                    </Menu.Item>
+
+                    <Menu.Item 
+                      leftSection={<IconEdit size={16} />} 
+                      onClick={() => {
+                        const proj = projects.find(p => p.id === selectedProjectId);
+                        if (proj) {
+                          setEditProjTitle(proj.name);
+                          setEditProjPriority(proj.priority);
+                          setEditTitlePriorityModalOpened(true);
+                        }
+                      }}
+                    >
+                      Editar Título/Prioridade
+                    </Menu.Item>
+
+                    {(() => {
+                      const proj = projects.find(p => p.id === selectedProjectId);
+                      const isArchived = !!proj?.archived;
+                      return (
+                        <Menu.Item 
+                          leftSection={isArchived ? <IconArchiveOff size={16} /> : <IconArchive size={16} />} 
+                          onClick={async () => {
+                            if (proj) {
+                              await handleUpdateProject({ archived: !isArchived }, selectedProjectId!);
+                            }
+                          }}
+                        >
+                          {isArchived ? 'Desarquivar Projeto' : 'Arquivar Projeto'}
+                        </Menu.Item>
+                      );
+                    })()}
+
+                    <Menu.Divider />
+
+                    <Menu.Item 
+                      color="red" 
+                      leftSection={<IconTrash size={16} />} 
+                      onClick={() => {
+                        setConfirmDeleteProjectModalOpened(true);
+                      }}
+                    >
+                      Excluir Projeto
+                    </Menu.Item>
+                  </Menu.Dropdown>
+                </Menu>
               </Group>
             </Group>
 
@@ -2281,6 +2380,56 @@ function MainContent() {
                 radius={0}
               >
                 Excluir Projeto
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
+
+        {/* Edit Project Flow Modal */}
+        {selectedProjectId && (
+          <EditProjectFlowModal
+            opened={editFlowModalOpened}
+            onClose={() => setEditFlowModalOpened(false)}
+            projectId={selectedProjectId}
+            projectName={projects.find(p => p.id === selectedProjectId)?.name}
+            tasks={tasks}
+            flows={flows}
+            onSave={handleSaveEditFlow}
+          />
+        )}
+
+        {/* Unlink Project Flow Modal */}
+        {selectedProjectId && (
+          <UnlinkProjectFlowModal
+            opened={unlinkFlowModalOpened}
+            onClose={() => setUnlinkFlowModalOpened(false)}
+            projectId={selectedProjectId}
+            projectName={projects.find(p => p.id === selectedProjectId)?.name}
+            tasks={tasks}
+            flows={flows}
+            onUnlink={handleUnlinkFlow}
+          />
+        )}
+
+        {/* Alert when project has no flow linked */}
+        <Modal
+          opened={noFlowModalOpened}
+          onClose={() => setNoFlowModalOpened(false)}
+          title={<Text fw={700}>Nenhum Fluxo Vinculado</Text>}
+          radius={0}
+          size="sm"
+          centered
+        >
+          <Stack gap="md">
+            <Text size="sm">
+              Este projeto não possui nenhuma tarefa vinculada a um fluxo de trabalho.
+            </Text>
+            <Text size="xs" c="dimmed">
+              Para associar um fluxo e criar suas etapas automaticamente com prazos calculados, use a opção <strong>"Vincular Fluxo"</strong> no menu de Ações do Projeto.
+            </Text>
+            <Group justify="flex-end">
+              <Button variant="default" radius={0} onClick={() => setNoFlowModalOpened(false)}>
+                Fechar
               </Button>
             </Group>
           </Stack>
