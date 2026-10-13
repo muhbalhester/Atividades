@@ -473,7 +473,7 @@ function MainContent() {
     return sorted;
   }, [tasks, selectedProjectId]);
 
-  const handleAddProject = async (data: Partial<Project>) => {
+  const handleAddProject = async (data: Partial<Project>): Promise<string | undefined> => {
     if (!user) return;
     try {
       const docRef = await addDoc(collection(db, getColName('projects')), {
@@ -497,8 +497,23 @@ function MainContent() {
         }
         await batch.commit();
       }
+
+      // Optimistically update projects state for instant transition
+      const newProj: Project = {
+        id: docRef.id,
+        name: data.name || '',
+        description: data.description || '',
+        priority: data.priority || 'média',
+        demandIds: data.demandIds || [],
+        ownerId: user.uid,
+        createdAt: getNowTimestampSP()
+      };
+      setProjects(prev => [newProj, ...prev.filter(p => p.id !== docRef.id)]);
+
+      return docRef.id;
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, 'projects');
+      throw err;
     }
   };
 
@@ -2205,11 +2220,17 @@ function MainContent() {
           onSubmit={async (data) => {
             if (editingProject && editingProject.id) {
               await handleUpdateProject(data);
+              setProjectModalOpened(false);
+              setEditingProject(null);
             } else {
-              await handleAddProject(data);
+              const newProjectId = await handleAddProject(data);
+              setProjectModalOpened(false);
+              setEditingProject(null);
+              if (newProjectId) {
+                setSelectedProjectId(newProjectId);
+                setActiveView('projects');
+              }
             }
-            setProjectModalOpened(false);
-            setEditingProject(null);
           }}
           initialProject={editingProject}
           projects={projects}
