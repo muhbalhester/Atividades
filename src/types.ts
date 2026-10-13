@@ -73,6 +73,7 @@ export interface Demand {
   lastUpdateType?: 'new' | 'updated' | null;
   lastSyncId?: string | null;
   projectId?: string | null;
+  projectIds?: string[] | null;
   returned?: string | null;
   etp?: string | null;
   arp?: string | null;

@@ -132,102 +132,125 @@ export default function ConsolidatedView({
 
   // Build consolidated row array solely from live databases
   const consolidatedData = useMemo<ConsolidatedRow[]>(() => {
-    return demands
-      .map((demand) => {
-      // Find associated project
-      const associatedProject = projects.find(p => 
+    const rows: ConsolidatedRow[] = [];
+
+    demands.forEach((demand) => {
+      // Find all associated projects
+      const associatedProjects = projects.filter(p => 
         p.id === demand.projectId || 
-        demand.projectId === p.id ||
+        (demand.projectIds && demand.projectIds.includes(p.id)) ||
         p.demandIds?.includes(demand.id) || 
         p.demandIds?.includes(demand.id.replace(/\//g, '_'))
       );
 
-      // Comprador: fill with name of tag 'user' if associated project contains such a tag in any tasks
-      let compradorStr = '-';
-      let modalidadeStr = '-';
-      if (associatedProject) {
-        const projectTasks = tasks.filter(t => t.projectId === associatedProject.id);
-        const userTagNames = tags.filter(tag => tag.type === 'user').map(tag => tag.name);
-        const processTagNames = tags.filter(tag => tag.type === 'process').map(tag => tag.name);
-        
-        const projectUserTags = new Set<string>();
-        const projectProcessTags = new Set<string>();
+      const purchasesList = (demand.purchases && demand.purchases.length > 0) ? demand.purchases : [];
 
-        projectTasks.forEach(task => {
-          if (task.tags) {
-            task.tags.forEach(tagName => {
-              if (userTagNames.includes(tagName)) {
-                projectUserTags.add(tagName);
-              }
-              if (processTagNames.includes(tagName)) {
-                projectProcessTags.add(tagName);
-              }
-            });
+      const getProjectDetails = (proj: Project | null) => {
+        let compradorStr = '-';
+        let modalidadeStr = '-';
+        if (proj) {
+          const projectTasks = tasks.filter(t => t.projectId === proj.id);
+          const userTagNames = tags.filter(tag => tag.type === 'user').map(tag => tag.name);
+          const processTagNames = tags.filter(tag => tag.type === 'process').map(tag => tag.name);
+          
+          const projectUserTags = new Set<string>();
+          const projectProcessTags = new Set<string>();
+
+          projectTasks.forEach(task => {
+            if (task.tags) {
+              task.tags.forEach(tagName => {
+                if (userTagNames.includes(tagName)) {
+                  projectUserTags.add(tagName);
+                }
+                if (processTagNames.includes(tagName)) {
+                  projectProcessTags.add(tagName);
+                }
+              });
+            }
+          });
+          
+          if (projectUserTags.size > 0) {
+            compradorStr = Array.from(projectUserTags).join(', ');
           }
-        });
+          if (projectProcessTags.size > 0) {
+            modalidadeStr = Array.from(projectProcessTags).join(', ');
+          }
+        }
+
+        let lastCommentStr = '-';
+        if (proj) {
+          const projectComments = comments.filter(c => c.projectId === proj.id);
+          if (projectComments.length > 0) {
+            const sortedComments = [...projectComments].sort((a, b) => {
+              const timeA = a.createdAt?.toDate?.()?.getTime() || a.createdAt?.seconds || 0;
+              const timeB = b.createdAt?.toDate?.()?.getTime() || b.createdAt?.seconds || 0;
+              return timeB - timeA;
+            });
+            lastCommentStr = sortedComments[0]?.text || '-';
+          }
+        }
         
-        if (projectUserTags.size > 0) {
-          compradorStr = Array.from(projectUserTags).join(', ');
-        }
-        if (projectProcessTags.size > 0) {
-          modalidadeStr = Array.from(projectProcessTags).join(', ');
-        }
-      }
+        const diaryText = (lastCommentStr !== '-') ? lastCommentStr : (demand.observations || '-');
 
-      // Diário/Histórico: most recent comment of the associated project
-      let lastCommentStr = '-';
-      if (associatedProject) {
-        const projectComments = comments.filter(c => c.projectId === associatedProject.id);
-        if (projectComments.length > 0) {
-          const sortedComments = [...projectComments].sort((a, b) => {
-            const timeA = a.createdAt?.toDate?.()?.getTime() || a.createdAt?.seconds || 0;
-            const timeB = b.createdAt?.toDate?.()?.getTime() || b.createdAt?.seconds || 0;
-            return timeB - timeA;
-          });
-          lastCommentStr = sortedComments[0]?.text || '-';
+        let oldestUnfinishedTaskStr = '-';
+        if (proj) {
+          const projectTasks = tasks.filter(t => t.projectId === proj.id);
+          const unfinishedTasks = projectTasks.filter(t => t.progress < 100);
+          if (unfinishedTasks.length > 0) {
+            const sortedTasks = [...unfinishedTasks].sort((a, b) => {
+              const timeA = a.startDate?.toDate?.()?.getTime() || a.createdAt?.toDate?.()?.getTime() || a.startDate?.seconds || 0;
+              const timeB = b.startDate?.toDate?.()?.getTime() || b.createdAt?.toDate?.()?.getTime() || b.startDate?.seconds || 0;
+              return timeA - timeB;
+            });
+            oldestUnfinishedTaskStr = sortedTasks[0]?.title || '-';
+          }
         }
-      }
-      
-      // Fallback to demand observations if no project comments exist
-      const diaryText = (lastCommentStr !== '-') ? lastCommentStr : (demand.observations || '-');
 
-      // Atividade Atual: oldest unfinished task on associated project
-      let oldestUnfinishedTaskStr = '-';
-      if (associatedProject) {
-        const projectTasks = tasks.filter(t => t.projectId === associatedProject.id);
-        const unfinishedTasks = projectTasks.filter(t => t.progress < 100);
-        if (unfinishedTasks.length > 0) {
-          const sortedTasks = [...unfinishedTasks].sort((a, b) => {
-            const timeA = a.startDate?.toDate?.()?.getTime() || a.createdAt?.toDate?.()?.getTime() || a.startDate?.seconds || 0;
-            const timeB = b.startDate?.toDate?.()?.getTime() || b.createdAt?.toDate?.()?.getTime() || b.startDate?.seconds || 0;
-            return timeA - timeB;
-          });
-          oldestUnfinishedTaskStr = sortedTasks[0]?.title || '-';
-        }
-      }
+        const prioridadeStr = proj
+          ? (proj.priority.charAt(0).toUpperCase() + proj.priority.slice(1))
+          : '-';
 
-      const formattedDemanda = demand.id.replace(/_/g, '/');
-
-      return {
-        key: demand.id,
-        demanda: formattedDemanda,
-        compra: demand.purchases && demand.purchases.length > 0
-          ? `${demand.purchases.join(', ')}${demand.supplyNotificationDate ? ` (Notif: ${formatDateTimeSP(demand.supplyNotificationDate, 'DD/MM/YYYY')})` : ''}`
-          : '-',
-        modalidade: modalidadeStr,
-        sei: demand.seiProcessUrl || '-',
-        objeto: demand.purpose || '-',
-        demandante: demand.requester || '-',
-        comprador: compradorStr,
-        diario: diaryText,
-        atividadeAtual: oldestUnfinishedTaskStr,
-        prioridade: associatedProject 
-          ? (associatedProject.priority.charAt(0).toUpperCase() + associatedProject.priority.slice(1)) 
-          : '-',
-        project: associatedProject,
-        liveDemand: demand
+        return {
+          compradorStr,
+          modalidadeStr,
+          diaryText,
+          oldestUnfinishedTaskStr,
+          prioridadeStr
+        };
       };
+
+      const projList = associatedProjects.length > 0 ? associatedProjects : [null];
+      const purchList = purchasesList.length > 0 ? purchasesList : [null];
+
+      projList.forEach((proj, pIdx) => {
+        const pDetails = getProjectDetails(proj);
+        purchList.forEach((purchase, cIdx) => {
+          const formattedDemanda = demand.id.replace(/_/g, '/');
+          const compraStr = purchase 
+            ? `${purchase}${demand.supplyNotificationDate ? ` (Notif: ${formatDateTimeSP(demand.supplyNotificationDate, 'DD/MM/YYYY')})` : ''}`
+            : '-';
+          const rowKey = `${demand.id}_p${proj ? proj.id : 'none'}_c${purchase ? purchase.replace(/\//g, '_') : 'none'}_${pIdx}_${cIdx}`;
+
+          rows.push({
+            key: rowKey,
+            demanda: formattedDemanda,
+            compra: compraStr,
+            modalidade: pDetails.modalidadeStr,
+            sei: demand.seiProcessUrl || '-',
+            objeto: demand.purpose || '-',
+            demandante: demand.requester || '-',
+            comprador: pDetails.compradorStr,
+            diario: pDetails.diaryText,
+            atividadeAtual: pDetails.oldestUnfinishedTaskStr,
+            prioridade: pDetails.prioridadeStr,
+            project: proj || undefined,
+            liveDemand: demand
+          });
+        });
+      });
     });
+
+    return rows;
   }, [demands, projects, tasks, comments, tags]);
 
   // Extract unique filters options
@@ -349,7 +372,7 @@ export default function ConsolidatedView({
         </Box>
         <Group gap="xs">
           <Badge size="lg" color="blue" radius={0} variant="light">
-            {filteredRows.length} de {consolidatedData.length} Demandas
+            {filteredRows.length} de {consolidatedData.length} Linhas
           </Badge>
         </Group>
       </Group>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Modal, MultiSelect, Button, Group, Loader, Text } from '@mantine/core';
-import { Demand } from '../types';
+import { Demand, Project } from '../types';
 import { db, getColName, useDbEnv } from '../firebase';
 import { collection, query, getDocs, limit, orderBy, startAt, endAt } from 'firebase/firestore';
 
@@ -9,9 +9,10 @@ interface DemandSelectorModalProps {
   onClose: () => void;
   onSave: (demandIds: string[]) => void;
   initialDemandIds: string[];
+  projects?: Project[];
 }
 
-export default function DemandSelectorModal({ opened, onClose, onSave, initialDemandIds }: DemandSelectorModalProps) {
+export default function DemandSelectorModal({ opened, onClose, onSave, initialDemandIds, projects = [] }: DemandSelectorModalProps) {
   const env = useDbEnv();
   const [demandIds, setDemandIds] = useState<string[]>([]);
   const [searchDemand, setSearchDemand] = useState('');
@@ -57,15 +58,36 @@ export default function DemandSelectorModal({ opened, onClose, onSave, initialDe
     return () => clearTimeout(timeoutId);
   }, [searchDemand, env]);
 
+  const getAssociatedProjects = (d: Demand) => {
+    return projects.filter(p => 
+      p.demandIds?.includes(d.id) || 
+      p.demandIds?.includes(d.id.replace(/\//g, '_')) ||
+      p.id === d.projectId ||
+      (d.projectIds && d.projectIds.includes(p.id))
+    );
+  };
+
   const selectData = [
     ...demandIds.map(id => ({ value: id, label: id })),
     ...foundDemands
       .filter(d => !demandIds.includes(d.id) && !d.archived)
-      .map(d => ({ 
-        value: d.id, 
-        label: `${d.id} - ${d.requester}${d.projectId ? ' (OCUPADA)' : ''}`,
-        disabled: !!d.projectId 
-      }))
+      .map(d => {
+        const associatedProjects = getAssociatedProjects(d);
+        let projectIndicator = '';
+        if (associatedProjects.length === 1) {
+          projectIndicator = ` [Projeto: ${associatedProjects[0].name}]`;
+        } else if (associatedProjects.length > 1) {
+          projectIndicator = ` [Projetos: ${associatedProjects.map(p => p.name).join(', ')}]`;
+        } else if (d.projectId) {
+          projectIndicator = ` [Projeto associado]`;
+        }
+
+        return { 
+          value: d.id, 
+          label: `${d.id} - ${d.requester}${projectIndicator}`,
+          disabled: false 
+        };
+      })
   ];
 
   return (

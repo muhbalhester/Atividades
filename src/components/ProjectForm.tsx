@@ -9,9 +9,10 @@ interface ProjectFormProps {
   onClose: () => void;
   onSubmit: (project: Partial<Project>) => void;
   initialProject?: Project | null;
+  projects?: Project[];
 }
 
-export default function ProjectForm({ opened, onClose, onSubmit, initialProject }: ProjectFormProps) {
+export default function ProjectForm({ opened, onClose, onSubmit, initialProject, projects = [] }: ProjectFormProps) {
   const env = useDbEnv();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -76,15 +77,36 @@ export default function ProjectForm({ opened, onClose, onSubmit, initialProject 
   
   // If we have selected IDs that are not in foundDemands, we should probably fetch them? 
   // For now, let's just make sure the selected IDs are part of the data options so they show up
+  const getAssociatedProjects = (d: Demand) => {
+    return projects.filter(p => 
+      p.demandIds?.includes(d.id) || 
+      p.demandIds?.includes(d.id.replace(/\//g, '_')) ||
+      p.id === d.projectId ||
+      (d.projectIds && d.projectIds.includes(p.id))
+    );
+  };
+
   const selectData = [
     ...demandIds.map(id => ({ value: id, label: id })),
     ...foundDemands
       .filter(d => !demandIds.includes(d.id) && !d.archived)
-      .map(d => ({ 
-        value: d.id, 
-        label: `${d.id} - ${d.requester}${d.projectId ? ' (OCUPADA)' : ''}`,
-        disabled: !!d.projectId
-      }))
+      .map(d => {
+        const associatedProjects = getAssociatedProjects(d);
+        let projectIndicator = '';
+        if (associatedProjects.length === 1) {
+          projectIndicator = ` [Projeto: ${associatedProjects[0].name}]`;
+        } else if (associatedProjects.length > 1) {
+          projectIndicator = ` [Projetos: ${associatedProjects.map(p => p.name).join(', ')}]`;
+        } else if (d.projectId) {
+          projectIndicator = ` [Projeto associado]`;
+        }
+
+        return { 
+          value: d.id, 
+          label: `${d.id} - ${d.requester}${projectIndicator}`,
+          disabled: false
+        };
+      })
   ];
 
   return (

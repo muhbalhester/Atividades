@@ -487,7 +487,13 @@ function MainContent() {
         const batch = writeBatch(db);
         for (const demandId of data.demandIds) {
           const demandRef = doc(db, getColName('demands'), demandId.replace(/\//g, '_'));
-          batch.update(demandRef, { projectId: docRef.id });
+          const curDemand = demands.find(d => d.id === demandId);
+          const currentProjectIds = curDemand?.projectIds || (curDemand?.projectId ? [curDemand.projectId] : []);
+          const updatedProjectIds = Array.from(new Set([...currentProjectIds, docRef.id]));
+          batch.update(demandRef, { 
+            projectId: docRef.id,
+            projectIds: updatedProjectIds
+          });
         }
         await batch.commit();
       }
@@ -514,14 +520,35 @@ function MainContent() {
         const removedIds = oldDemandIds.filter(id => !newDemandIds.includes(id));
         for (const id of removedIds) {
           const demandRef = doc(db, getColName('demands'), id.replace(/\//g, '_'));
-          batch.update(demandRef, { projectId: deleteField() });
+          const curDemand = demands.find(d => d.id === id);
+          const currentProjectIds = curDemand?.projectIds || (curDemand?.projectId ? [curDemand.projectId] : []);
+          const remainingProjectIds = currentProjectIds.filter(pId => pId !== projectId);
+          
+          if (remainingProjectIds.length > 0) {
+            batch.update(demandRef, {
+              projectIds: remainingProjectIds,
+              projectId: remainingProjectIds[0]
+            });
+          } else {
+            batch.update(demandRef, { 
+              projectId: deleteField(),
+              projectIds: []
+            });
+          }
         }
 
         // Demands added to project
         const addedIds = newDemandIds.filter(id => !oldDemandIds.includes(id));
         for (const id of addedIds) {
           const demandRef = doc(db, getColName('demands'), id.replace(/\//g, '_'));
-          batch.update(demandRef, { projectId: projectId });
+          const curDemand = demands.find(d => d.id === id);
+          const currentProjectIds = curDemand?.projectIds || (curDemand?.projectId ? [curDemand.projectId] : []);
+          const updatedProjectIds = Array.from(new Set([...currentProjectIds, projectId]));
+          
+          batch.update(demandRef, { 
+            projectId: projectId,
+            projectIds: updatedProjectIds
+          });
         }
 
         await batch.commit();
@@ -538,30 +565,25 @@ function MainContent() {
       const batch = writeBatch(db);
       const demandRef = doc(db, getColName('demands'), demandId.replace(/\//g, '_'));
 
-      // Find current demand to check if it already belongs to a project
-      const demand = demands.find(d => d.id === demandId);
-      if (demand && demand.projectId && demand.projectId !== projectId) {
-        // Remove from old project
-        const oldProject = projects.find(p => p.id === demand.projectId);
-        if (oldProject) {
-          const oldProjectRef = doc(db, getColName('projects'), oldProject.id);
-          const updatedOldDemandIds = (oldProject.demandIds || []).filter(id => id !== demandId);
-          batch.update(oldProjectRef, { demandIds: updatedOldDemandIds });
-        }
-      }
-
-      // Add to new project
-      const newProject = projects.find(p => p.id === projectId);
-      if (newProject) {
-        const newProjectRef = doc(db, getColName('projects'), projectId);
-        const currentDemandIds = newProject.demandIds || [];
+      // Add to project's demandIds without removing from existing projects
+      const targetProject = projects.find(p => p.id === projectId);
+      if (targetProject) {
+        const targetProjectRef = doc(db, getColName('projects'), projectId);
+        const currentDemandIds = targetProject.demandIds || [];
         if (!currentDemandIds.includes(demandId)) {
-          batch.update(newProjectRef, { demandIds: [...currentDemandIds, demandId] });
+          batch.update(targetProjectRef, { demandIds: [...currentDemandIds, demandId] });
         }
       }
 
-      // Update demand itself
-      batch.update(demandRef, { projectId: projectId });
+      // Update demand itself with new projectId added to projectIds
+      const curDemand = demands.find(d => d.id === demandId);
+      const currentProjectIds = curDemand?.projectIds || (curDemand?.projectId ? [curDemand.projectId] : []);
+      const updatedProjectIds = Array.from(new Set([...currentProjectIds, projectId]));
+
+      batch.update(demandRef, { 
+        projectId: projectId,
+        projectIds: updatedProjectIds
+      });
 
       await batch.commit();
     } catch (err) {
@@ -578,20 +600,31 @@ function MainContent() {
     try {
       const batch = writeBatch(db);
       
-      // Unlink demands associated via demandIds in project doc
+      // Unlink demands associated with this project without breaking other associations
       const proj = projects.find(p => p.id === id);
-      if (proj && proj.demandIds && proj.demandIds.length > 0) {
-        for (const dId of proj.demandIds) {
-          const demandRef = doc(db, getColName('demands'), dId.replace(/\//g, '_'));
-          batch.update(demandRef, { projectId: deleteField() });
-        }
+      const affectedDemandIds = new Set<string>();
+      if (proj && proj.demandIds) {
+        proj.demandIds.forEach(dId => affectedDemandIds.add(dId));
       }
-      
-      // Also unlink any other demands in state that have this projectId
-      const linkedDemands = demands.filter(d => d.projectId === id);
-      for (const d of linkedDemands) {
-        const demandRef = doc(db, getColName('demands'), d.id.replace(/\//g, '_'));
-        batch.update(demandRef, { projectId: deleteField() });
+      demands.filter(d => d.projectId === id || (d.projectIds && d.projectIds.includes(id))).forEach(d => affectedDemandIds.add(d.id));
+
+      for (const dId of affectedDemandIds) {
+        const demandRef = doc(db, getColName('demands'), dId.replace(/\//g, '_'));
+        const curDemand = demands.find(d => d.id === dId);
+        const currentProjectIds = curDemand?.projectIds || (curDemand?.projectId ? [curDemand.projectId] : []);
+        const remainingProjectIds = currentProjectIds.filter(pId => pId !== id);
+
+        if (remainingProjectIds.length > 0) {
+          batch.update(demandRef, { 
+            projectIds: remainingProjectIds,
+            projectId: remainingProjectIds[0]
+          });
+        } else {
+          batch.update(demandRef, { 
+            projectId: deleteField(),
+            projectIds: []
+          });
+        }
       }
 
       // Delete the project document
@@ -1798,7 +1831,9 @@ function MainContent() {
                                   {(() => {
                                     const activeProject = projects.find(p => p.id === selectedProjectId);
                                     const projectDemands = demands.filter(d => 
-                                      (activeProject?.demandIds && activeProject.demandIds.includes(d.id)) || d.projectId === selectedProjectId
+                                      (activeProject?.demandIds && activeProject.demandIds.includes(d.id)) || 
+                                      d.projectId === selectedProjectId ||
+                                      (d.projectIds && selectedProjectId && d.projectIds.includes(selectedProjectId))
                                     );
                                     const allPurchases = projectDemands.flatMap(d => d.purchases || []).filter(Boolean);
                                     const uniquePurchases = Array.from(new Set(allPurchases));
@@ -2177,6 +2212,7 @@ function MainContent() {
             setEditingProject(null);
           }}
           initialProject={editingProject}
+          projects={projects}
         />
 
         <DemandSelectorModal
@@ -2189,6 +2225,7 @@ function MainContent() {
             }
           }}
           initialDemandIds={projects.find(p => p.id === selectedProjectId)?.demandIds || []}
+          projects={projects}
         />
 
         <TaskForm 

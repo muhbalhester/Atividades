@@ -26,7 +26,7 @@ import {
   Popover,
   Select
 } from '@mantine/core';
-import { IconUpload, IconSearch, IconAlertCircle, IconCheck, IconTrash, IconClipboardList, IconPointFilled, IconClock, IconFilter, IconEdit, IconDeviceFloppy, IconX, IconChevronDown, IconChevronUp, IconNotes, IconExternalLink, IconArchive, IconArchiveOff, IconHelpCircle, IconFolderPlus, IconLink } from '@tabler/icons-react';
+import { IconUpload, IconSearch, IconAlertCircle, IconCheck, IconTrash, IconClipboardList, IconPointFilled, IconClock, IconFilter, IconEdit, IconDeviceFloppy, IconX, IconChevronDown, IconChevronUp, IconNotes, IconExternalLink, IconArchive, IconArchiveOff, IconHelpCircle, IconFolderPlus, IconFolder, IconLink } from '@tabler/icons-react';
 import Papa from 'papaparse';
 import { db, handleFirestoreError, OperationType, getColName, useDbEnv } from '../firebase';
 import { collection, onSnapshot, query, orderBy, doc, Timestamp, deleteDoc, writeBatch, setDoc, updateDoc } from 'firebase/firestore';
@@ -352,6 +352,9 @@ export default function DemandManager({
             if (existingDemand?.projectId) {
               demandData.projectId = existingDemand.projectId;
             }
+            if (existingDemand?.projectIds) {
+              demandData.projectIds = existingDemand.projectIds;
+            }
 
             // Check if anything actually changed before updating
             if (existingDemand) {
@@ -654,7 +657,12 @@ export default function DemandManager({
     
     const matchesStatus = statusFilter.length === 0 || statusFilter.some(s => d.status.toLowerCase() === s.toLowerCase());
     
-    const isProjectLinked = !!(d.projectId && projects.some(p => p.id === d.projectId));
+    const isProjectLinked = projects.some(p => 
+      p.id === d.projectId || 
+      (d.projectIds && d.projectIds.includes(p.id)) ||
+      p.demandIds?.includes(d.id) ||
+      p.demandIds?.includes(d.id.replace(/\//g, '_'))
+    );
     let matchesProject = true;
     if (projectAssociationFilter === 'linked') {
       matchesProject = isProjectLinked;
@@ -1039,7 +1047,13 @@ export default function DemandManager({
                                               syncMeta && demand.lastSyncId === syncMeta.lastSyncId;
                 const isExpanded = expandedDemandId === demand.id;
                 const isEditing = editingDemandId === demand.id;
-                const isProjectLinked = !!(demand.projectId && projects.some(p => p.id === demand.projectId));
+                const linkedProjects = projects.filter(p => 
+                  p.id === demand.projectId || 
+                  (demand.projectIds && demand.projectIds.includes(p.id)) || 
+                  p.demandIds?.includes(demand.id) || 
+                  p.demandIds?.includes(demand.id.replace(/\//g, '_'))
+                );
+                const isProjectLinked = linkedProjects.length > 0;
 
                 return (
                   <Box 
@@ -1114,19 +1128,34 @@ export default function DemandManager({
                             </Badge>
                           )}
                           {isProjectLinked && (
-                            <Badge 
-                              size="xs" 
-                              variant="filled" 
-                              color="blue" 
-                              radius={0} 
-                              style={{ cursor: 'pointer' }}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onNavigateToProject?.(demand.projectId!);
-                              }}
-                            >
-                              IR AO PROJETO
-                            </Badge>
+                            <Menu shadow="md" width={220} position="bottom-start" radius={0}>
+                              <Menu.Target>
+                                <Button 
+                                  size="compact-xs" 
+                                  variant="filled" 
+                                  color="blue" 
+                                  radius={0}
+                                  leftSection={<IconFolder size={12} />}
+                                  rightSection={<IconChevronDown size={12} />}
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {linkedProjects.length === 1 ? linkedProjects[0].name : `${linkedProjects.length} PROJETOS`}
+                                </Button>
+                              </Menu.Target>
+                              <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
+                                <Menu.Label>Projetos Vinculados</Menu.Label>
+                                {linkedProjects.map((p) => (
+                                  <Menu.Item
+                                    key={p.id}
+                                    leftSection={<IconFolder size={14} color="#228be6" />}
+                                    rightSection={<IconExternalLink size={12} style={{ opacity: 0.6 }} />}
+                                    onClick={() => onNavigateToProject?.(p.id)}
+                                  >
+                                    <Text size="xs" truncate>{p.name}</Text>
+                                  </Menu.Item>
+                                ))}
+                              </Menu.Dropdown>
+                            </Menu>
                           )}
                           {demand.observations && (
                             <Tooltip label="Possui observações">
@@ -1146,38 +1175,34 @@ export default function DemandManager({
                       </Stack>
                       
                       <Group gap={4}>
-                        {!isProjectLinked && (
-                          <>
-                            <Tooltip label="Vincular a projeto existente">
-                              <ActionIcon 
-                                variant="subtle" 
-                                color="blue" 
-                                radius={0}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedDemandForAssociation(demand);
-                                  setSelectedProjectIdForAssociation(null);
-                                  setAssociateModalOpened(true);
-                                }}
-                              >
-                                <IconLink size={16} />
-                              </ActionIcon>
-                            </Tooltip>
-                            <Tooltip label="Criar projeto a partir desta demanda">
-                              <ActionIcon 
-                                variant="subtle" 
-                                color="teal" 
-                                radius={0}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onCreateProjectWithDemand?.(demand.id);
-                                }}
-                              >
-                                <IconFolderPlus size={16} />
-                              </ActionIcon>
-                            </Tooltip>
-                          </>
-                        )}
+                        <Tooltip label="Vincular a projeto existente">
+                          <ActionIcon 
+                            variant="subtle" 
+                            color="blue" 
+                            radius={0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedDemandForAssociation(demand);
+                              setSelectedProjectIdForAssociation(null);
+                              setAssociateModalOpened(true);
+                            }}
+                          >
+                            <IconLink size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                        <Tooltip label="Criar projeto a partir desta demanda">
+                          <ActionIcon 
+                            variant="subtle" 
+                            color="teal" 
+                            radius={0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onCreateProjectWithDemand?.(demand.id);
+                            }}
+                          >
+                            <IconFolderPlus size={16} />
+                          </ActionIcon>
+                        </Tooltip>
                         <Tooltip label={demand.archived ? "Desarquivar demanda" : "Arquivar demanda"}>
                           <ActionIcon 
                             variant="subtle" 
@@ -1526,7 +1551,12 @@ export default function DemandManager({
             label="Projeto"
             placeholder="Selecione um projeto"
             data={(projects || [])
-              .filter(p => !p.archived)
+              .filter(p => !p.archived && !(
+                p.demandIds?.includes(selectedDemandForAssociation?.id || '') ||
+                p.demandIds?.includes(selectedDemandForAssociation?.id.replace(/\//g, '_') || '') ||
+                p.id === selectedDemandForAssociation?.projectId ||
+                (selectedDemandForAssociation?.projectIds && selectedDemandForAssociation.projectIds.includes(p.id))
+              ))
               .map(p => ({ value: p.id, label: p.name }))}
             value={selectedProjectIdForAssociation}
             onChange={setSelectedProjectIdForAssociation}
